@@ -8,6 +8,8 @@ public sealed class SubtitleUpdate
 
 	public int SpeakerId { get; init; } = -1;
 
+	public string SpeakerName { get; init; } = "";
+
 	public string DetectedLang { get; init; } = "";
 
 	public string OriginalText { get; init; } = "";

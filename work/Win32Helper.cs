@@ -28,12 +28,21 @@ public static class Win32Helper
 	private const int ACCENT_ENABLE_ACRYLICBLURBEHIND = 4;
 
 	public const int WM_HOTKEY = 0x0312;
+	public const uint MOD_ALT = 0x0001;
 	public const int HOTKEY_HIDE = 20736;
 	public const int HOTKEY_PAUSE = 20737;
 	public const int HOTKEY_LOCK = 20738;
+	public const int HOTKEY_REPLY = 20739;
+	public const int HOTKEY_COPY = 20740;
+	public const int HOTKEY_SUMMARY = 20741;
+	public const int HOTKEY_SPEAK = 20742;
 	public const uint VK_F8 = 0x77;
 	public const uint VK_F9 = 0x78;
 	public const uint VK_F10 = 0x79;
+	public const uint VK_C = 0x43;
+	public const uint VK_R = 0x52;
+	public const uint VK_S = 0x53;
+	public const uint VK_T = 0x54;
 
 	[StructLayout(LayoutKind.Sequential)]
 	private struct AccentPolicy

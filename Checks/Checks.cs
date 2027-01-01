@@ -394,6 +394,21 @@ partial class Checks {
     SendEn(2,HistoryRow.YouSpeakerId,"tr","Tamam, iki dakikaya oradayım.","Okay, I'll be there in two minutes.",true);
     SendEn(3,0,"fr","On passe par la gauche ?","Should we go left?",false);
     Render(wEn,"Feed-en",680,296);
+
+    // v1.1 Pure Netflix Mode & Dynamic Island Mode visual renders
+    var netflixCfg=new AppSettings{UiLanguage="en",SourceIso="fr",TargetIso="en",DisplayMode="Netflix",OpacityPct=84};
+    var wNet=new OverlayWindow(netflixCfg);
+    status.Invoke(wNet,new object[]{"Whisper AI (Built-in)",false});
+    typeof(OverlayWindow).GetMethod("HandleSubtitleUpdate",flags)!.Invoke(wNet,new object[]{new SubtitleUpdate{UttId=1,SpeakerId=0,SpeakerName="Baptiste",DetectedLang="fr",OriginalText="Attends, je suis juste derrière toi.",TranslatedText="Wait, I'm right behind you.",IsFinal=true}});
+    typeof(OverlayWindow).GetMethod("HandleSubtitleUpdate",flags)!.Invoke(wNet,new object[]{new SubtitleUpdate{UttId=2,SpeakerId=1,DetectedLang="fr",OriginalText="On passe par la gauche ?",TranslatedText="Should we go left?",IsFinal=false}});
+    Render(wNet,"Netflix-en",680,220);
+
+    var islandCfg=new AppSettings{UiLanguage="en",SourceIso="fr",TargetIso="en",DisplayMode="Island",OpacityPct=88};
+    var wIsl=new OverlayWindow(islandCfg);
+    status.Invoke(wIsl,new object[]{"Whisper AI (Built-in)",false});
+    typeof(OverlayWindow).GetMethod("SetIslandCollapsed",flags)!.Invoke(wIsl,new object[]{true,false});
+    Render(wIsl,"Island-en",680,48);
+
     Loc.Current="tr";
     var history=(System.Collections.Generic.IList<HistoryRow>)((System.ComponentModel.ICollectionView)w.FeedList.ItemsSource).SourceCollection;
     Send(4,1,"en","I can stay.","Kalabilirim.",false);

@@ -31,6 +31,7 @@ internal static class SpeechAcousticAnalyzer
 			public float BandHighMid;
 			public float BandPresence;
 			public long LastSeenTick;
+			public string? MatchedName;
 		}
 
 		private readonly List<Cluster> _clusters = new(4);
@@ -39,6 +40,34 @@ internal static class SpeechAcousticAnalyzer
 		public void Reset()
 		{
 			lock (_lock) _clusters.Clear();
+		}
+
+		public VoiceSignature? GetSignature(int speakerId)
+		{
+			lock (_lock)
+			{
+				if (speakerId < 0 || speakerId >= _clusters.Count) return null;
+				Cluster c = _clusters[speakerId];
+				return new VoiceSignature(c.PitchHz, c.Zcr, c.BandLow, c.BandLowMid, c.BandHighMid, c.BandPresence);
+			}
+		}
+
+		public string? GetMatchedName(int speakerId)
+		{
+			lock (_lock)
+			{
+				if (speakerId < 0 || speakerId >= _clusters.Count) return null;
+				return _clusters[speakerId].MatchedName;
+			}
+		}
+
+		public void SetClusterName(int speakerId, string? name)
+		{
+			lock (_lock)
+			{
+				if (speakerId >= 0 && speakerId < _clusters.Count)
+					_clusters[speakerId].MatchedName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+			}
 		}
 
 		public int AssignSpeaker(float pitchHz, float zcr, long nowTick) =>
@@ -98,6 +127,7 @@ internal static class SpeechAcousticAnalyzer
 					hit.BandHighMid = hit.BandHighMid * 0.80f + sig.BandHighMid * 0.20f;
 					hit.BandPresence = hit.BandPresence * 0.80f + sig.BandPresence * 0.20f;
 					hit.LastSeenTick = nowTick;
+					hit.MatchedName ??= SpeakerProfiles.MatchProfile(new VoiceSignature(hit.PitchHz, hit.Zcr, hit.BandLow, hit.BandLowMid, hit.BandHighMid, hit.BandPresence));
 					return bestIdx;
 				}
 
@@ -111,7 +141,8 @@ internal static class SpeechAcousticAnalyzer
 						BandLowMid = sig.BandLowMid,
 						BandHighMid = sig.BandHighMid,
 						BandPresence = sig.BandPresence,
-						LastSeenTick = nowTick
+						LastSeenTick = nowTick,
+						MatchedName = SpeakerProfiles.MatchProfile(sig)
 					});
 					return _clusters.Count - 1;
 				}
@@ -126,6 +157,7 @@ internal static class SpeechAcousticAnalyzer
 				_clusters[lru].BandHighMid = sig.BandHighMid;
 				_clusters[lru].BandPresence = sig.BandPresence;
 				_clusters[lru].LastSeenTick = nowTick;
+				_clusters[lru].MatchedName = SpeakerProfiles.MatchProfile(sig);
 				return lru;
 			}
 		}

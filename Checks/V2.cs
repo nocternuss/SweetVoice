@@ -94,6 +94,35 @@ partial class Checks {
     byte[] restored=LocalWhisperService.ReadModelBytesAsync(gzTest,rawTest,CancellationToken.None).GetAwaiter().GetResult();
     Check(restored.SequenceEqual(payload),"compressed .bin.gz model roundtrip");
     File.Delete(gzTest);
+
+    // v1.1 SpeakerProfiles 6D voice persistence + SpeechTtsService + UpdateService v1.1 checks
+    string spkPath = Path.Combine(dir, "speakers.json");
+    try
+    {
+        SpeakerProfiles.SetPathForTest(spkPath);
+        var sigBaptiste = new SpeechAcousticAnalyzer.VoiceSignature(128f, 0.085f, 0.42f, 0.30f, 0.18f, 0.10f);
+        var sigOther = new SpeechAcousticAnalyzer.VoiceSignature(248f, 0.16f, 0.12f, 0.22f, 0.42f, 0.24f);
+        SpeakerProfiles.SaveOrUpdate("Baptiste", sigBaptiste);
+        SpeakerProfiles.SetPathForTest(spkPath); // force reload from disk
+        var loadedProfiles = SpeakerProfiles.LoadAll();
+        Check(loadedProfiles.Count == 1 && loadedProfiles[0].Name == "Baptiste", "speaker profile disk persist");
+        var freshCluster = new SpeechAcousticAnalyzer.SpeakerClusterState();
+        int bId = freshCluster.AssignSpeaker(new SpeechAcousticAnalyzer.VoiceSignature(131f, 0.088f, 0.40f, 0.31f, 0.19f, 0.10f), 1000);
+        int oId = freshCluster.AssignSpeaker(sigOther, 2000);
+        Check(freshCluster.GetMatchedName(bId) == "Baptiste" && freshCluster.GetMatchedName(oId) == null, "speaker profile 6D auto-match");
+    }
+    finally
+    {
+        SpeakerProfiles.SetPathForTest(null);
+        if (File.Exists(spkPath)) File.Delete(spkPath);
+    }
+    var ttsDevs = SpeechTtsService.ListOutputDevices();
+    Check(ttsDevs.Count >= 1 && ttsDevs[0].Id == "default", "tts output devices");
+    Check(SpeechTtsService.NormalizeTtsLang("fr-FR") == "fr" && SpeechTtsService.NormalizeTtsLang("tr") == "tr", "tts lang normalize");
+    Check(SpeechTtsService.SplitIntoTtsChunks(new string('a', 120) + ". " + new string('b', 120), 150).Count == 2, "tts chunk split");
+    Check(UpdateService.TryParseTagVersion("v1.1", out var v11) && v11 == new Version(1, 1, 0) && UpdateService.IsNewerVersion(v11, new Version(1, 0, 0)), "v1.1 newer than v1");
+    Check(UpdateService.CurrentVersionShort == "1.1.0", "current version 1.1.0");
+
     Directory.Delete(dir);
  }
 }

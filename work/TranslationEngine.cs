@@ -66,6 +66,18 @@ public sealed partial class TranslationEngine : IDisposable
 		if (iso.Length == 2 && iso != _cfg.SourceIso) _cfg.TargetIso = iso;
 	}
 	private readonly SpeechAcousticAnalyzer.SpeakerClusterState _localSpeakers = new();
+
+	internal string? GetSavedSpeakerName(int speakerId) => _localSpeakers.GetMatchedName(speakerId);
+
+	internal void RememberSpeakerName(int speakerId, string? name)
+	{
+		_localSpeakers.SetClusterName(speakerId, name);
+		if (!string.IsNullOrWhiteSpace(name))
+		{
+			var sig = _localSpeakers.GetSignature(speakerId);
+			if (sig.HasValue) SpeakerProfiles.SaveOrUpdate(name, sig.Value);
+		}
+	}
 	private readonly SpeechAcousticAnalyzer.LocalAgreementStabilizer _partialStabilizer = new();
 	private readonly SentenceStitcher _stitcher = new();
 	private readonly SemaphoreSlim _partialSignal = new SemaphoreSlim(0, 1);
@@ -357,7 +369,8 @@ public sealed partial class TranslationEngine : IDisposable
 				else f.Cancel.Cancel();
 			}
 		}
-		OnSubtitle?.Invoke(new SubtitleUpdate { UttId=uttId, SpeakerId=speakerId, DetectedLang=src, OriginalText=originalText });
+		string spkName = speakerId >= 0 ? (_localSpeakers.GetMatchedName(speakerId) ?? "") : "";
+		OnSubtitle?.Invoke(new SubtitleUpdate { UttId=uttId, SpeakerId=speakerId, SpeakerName=spkName, DetectedLang=src, OriginalText=originalText });
 		_=CompleteAndForget();
 		async Task CompleteAndForget()
 		{
@@ -371,7 +384,7 @@ public sealed partial class TranslationEngine : IDisposable
 			void Publish(bool final) {
 				if (!_revisions.TryGetValue(uttId,out var latest) || !ReferenceEquals(latest,revision) || ct.IsCancellationRequested) return;
 				OnSubtitle?.Invoke(new SubtitleUpdate {
-				UttId=uttId, SpeakerId=speakerId, OriginalText=originalText, IsFinal=final,
+				UttId=uttId, SpeakerId=speakerId, SpeakerName=spkName, OriginalText=originalText, IsFinal=final,
 				DetectedLang=src=="auto"?r.DetectedLang:src, TranslatedText=r.Success?r.TranslatedText:"", LatencyMs=r.ElapsedMs }); }
 			try
 			{

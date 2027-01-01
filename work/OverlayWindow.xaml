@@ -24,7 +24,8 @@
           <Border Name="TopSpecularLine" Grid.Row="0" Height="1" VerticalAlignment="Top" Margin="20,0" Background="#28FFFFFF" IsHitTestVisible="False" />
 
           <!-- Minimal Floating Header Toolbar -->
-          <Grid Name="HoverToolbar" MinHeight="32" Grid.Row="0" Margin="14,4,10,2" Opacity="1">
+          <Border Name="HeaderChrome" Grid.Row="0" CornerRadius="10" Background="#00000000" Margin="8,4,8,2" Padding="6,2,2,2">
+          <Grid Name="HoverToolbar" MinHeight="30" Opacity="1">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
@@ -42,11 +43,14 @@
                 <ColumnDefinition Width="*" />
               </Grid.ColumnDefinitions>
               <Ellipse Grid.Column="0" Name="StatusDot" Width="6" Height="6" Fill="#34D399" Margin="0,0,7,0" VerticalAlignment="Center" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Height="13" Margin="0,0,9,0">
-                <Border Name="Bar1" Width="2" Height="3" CornerRadius="1" Background="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,1.5,0" />
-                <Border Name="Bar2" Width="2" Height="5" CornerRadius="1" Background="#D8FFFFFF" VerticalAlignment="Center" Margin="0,0,1.5,0" />
-                <Border Name="Bar3" Width="2" Height="4" CornerRadius="1" Background="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,1.5,0" />
-                <Border Name="Bar4" Width="2" Height="3" CornerRadius="1" Background="#68FFFFFF" VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Height="14" Margin="0,0,9,0">
+                <Border Name="Bar1" Width="2" Height="3" CornerRadius="1" Background="#66FFFFFF" VerticalAlignment="Center" Margin="0,0,1.5,0" />
+                <Border Name="Bar2" Width="2" Height="4" CornerRadius="1" Background="#99FFFFFF" VerticalAlignment="Center" Margin="0,0,1.5,0" />
+                <Border Name="Bar3" Width="2" Height="5" CornerRadius="1" Background="#D8FFFFFF" VerticalAlignment="Center" Margin="0,0,1.5,0" />
+                <Border Name="Bar4" Width="2" Height="6" CornerRadius="1" Background="#FFFFFFFF" VerticalAlignment="Center" Margin="0,0,1.5,0" />
+                <Border Name="Bar5" Width="2" Height="5" CornerRadius="1" Background="#D8FFFFFF" VerticalAlignment="Center" Margin="0,0,1.5,0" />
+                <Border Name="Bar6" Width="2" Height="4" CornerRadius="1" Background="#99FFFFFF" VerticalAlignment="Center" Margin="0,0,1.5,0" />
+                <Border Name="Bar7" Width="2" Height="3" CornerRadius="1" Background="#66FFFFFF" VerticalAlignment="Center" />
               </StackPanel>
               <Button Grid.Column="2" Name="BtnLangPill" Style="{StaticResource FlatHeaderPill}" Margin="0,0,5,0" ToolTip="Quick language switch" Click="BtnLangPill_Click">
                 <TextBlock Name="TxtLangPill" Text="AUTO → TR" FontSize="10" FontWeight="SemiBold" />
@@ -54,29 +58,35 @@
               <Button Grid.Column="3" Name="BtnAudioPill" Style="{StaticResource FlatHeaderPill}" Margin="0,0,8,0" ToolTip="Quick audio source switch" Click="BtnAudioPill_Click">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                   <Path Data="M1,4 L3,4 L5.5,2 L5.5,8 L3,6 L1,6 Z M7.5,3 C8.8,4 8.8,6 7.5,7" Stroke="#8F98AA" StrokeThickness="1.15" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" Margin="0,0,4,0" VerticalAlignment="Center" />
-                  <TextBlock Name="TxtAudioPill" Text="System" FontSize="10" FontWeight="Medium" Foreground="#CBD5E1" MaxWidth="86" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Name="TxtAudioPill" Text="System" FontSize="10" FontWeight="Medium" Foreground="#CBD5E1" MaxWidth="84" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
               </Button>
               <TextBlock Grid.Column="4" Name="TxtStatus" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" TextWrapping="Wrap" MaxHeight="34" Text="Whisper AI · System" Foreground="#747E91" FontSize="10.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </Grid>
 
             <StackPanel Name="ToolbarButtons" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-              <ToggleButton Name="BtnReplyToggle" Style="{StaticResource GlassToggleIconButton}" Margin="0,0,2,0" ToolTip="Quick reply translator" Click="BtnReplyToggle_Click">
+              <Button Name="BtnDisplayMode" Style="{StaticResource FlatHeaderPill}" Margin="0,0,4,0" ToolTip="Switch layout: Feed · Cinema · Island · Netflix" Click="BtnDisplayMode_Click">
+                <TextBlock Name="TxtDisplayMode" Text="Feed" FontSize="10" FontWeight="SemiBold" />
+              </Button>
+              <Button Name="BtnCopyLast" Style="{StaticResource GlassIconButton}" Margin="0,0,1,0" ToolTip="Copy latest translation (Alt+C)" Click="BtnCopyLast_Click">
+                <Path Data="M4.5,4.5 L11.5,4.5 L11.5,12 L4.5,12 Z M2.5,9.5 L2.5,2.5 L9.5,2.5" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+              </Button>
+              <ToggleButton Name="BtnTune" Style="{StaticResource GlassToggleIconButton}" Margin="0,0,1,0" ToolTip="Quick tune: Font, Opacity, Model &amp; Eco" Click="BtnTune_Click">
+                <Path Data="M2,4 L12,4 M2,7.5 L12,7.5 M2,11 L12,11 M5,2.6 L5,5.4 M9,6.1 L9,8.9 M6,9.6 L6,12.4" StrokeThickness="1.25" StrokeStartLineCap="Round" Width="14" Height="14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+              </ToggleButton>
+              <ToggleButton Name="BtnReplyToggle" Style="{StaticResource GlassToggleIconButton}" Margin="0,0,1,0" ToolTip="Quick reply translator (Alt+R)" Click="BtnReplyToggle_Click">
                 <Path Data="M2,3 L12,3 L12,9.5 L7,9.5 L4,12 L4,9.5 L2,9.5 Z" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
               </ToggleButton>
-              <ToggleButton Name="BtnDisplayMode" Style="{StaticResource GlassToggleIconButton}" Margin="0,0,2,0" ToolTip="Feed / Cinema mode" Click="BtnDisplayMode_Click">
-                <Path Data="M1.5,3 L12.5,3 L12.5,11 L1.5,11 Z M3.5,8.5 L10.5,8.5" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
-              </ToggleButton>
-              <ToggleButton Name="BtnToggleHistory" Style="{StaticResource GlassToggleIconButton}" Margin="0,0,2,0" ToolTip="Notes, Search &amp; AI Summary" Click="BtnToggleHistory_Click">
+              <ToggleButton Name="BtnToggleHistory" Style="{StaticResource GlassToggleIconButton}" Margin="0,0,1,0" ToolTip="Notes, Search &amp; AI Summary (Alt+S)" Click="BtnToggleHistory_Click">
                 <Path Data="M3,2.5 L11,2.5 C11.8,2.5 12.5,3.2 12.5,4 L12.5,11 C12.5,11.8 11.8,12.5 11,12.5 L3,12.5 C2.2,12.5 1.5,11.8 1.5,11 L1.5,4 C1.5,3.2 2.2,2.5 3,2.5 M4.5,6 L9.5,6 M4.5,9 L8,9" StrokeThickness="1.25" StrokeStartLineCap="Round" Width="14" Height="14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
               </ToggleButton>
-              <ToggleButton Name="BtnLock" Style="{StaticResource GlassToggleIconButton}" Margin="0,0,2,0" ToolTip="Click-through lock (F10)" Click="BtnLock_Click">
+              <ToggleButton Name="BtnLock" Style="{StaticResource GlassToggleIconButton}" Margin="0,0,1,0" ToolTip="Click-through lock (F10)" Click="BtnLock_Click">
                 <Path Data="M4,6.5 L4,4.8 C4,3 5.3,1.8 7,1.8 C8.7,1.8 10,3 10,4.8 L10,6.5 M3,6.5 L11,6.5 C11.6,6.5 12,6.9 12,7.5 L12,11.5 C12,12.1 11.6,12.5 11,12.5 L3,12.5 C2.4,12.5 2,12.1 2,11.5 L2,7.5 C2,6.9 2.4,6.5 3,6.5" StrokeThickness="1.25" StrokeStartLineCap="Round" Width="14" Height="14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
               </ToggleButton>
-              <ToggleButton Name="BtnPause" Style="{StaticResource GlassToggleIconButton}" Margin="0,0,2,0" ToolTip="Pause / Resume (F9)" Click="BtnPause_Click">
+              <ToggleButton Name="BtnPause" Style="{StaticResource GlassToggleIconButton}" Margin="0,0,1,0" ToolTip="Pause / Resume (F9)" Click="BtnPause_Click">
                 <Path Name="PauseIcon" Data="M4.5,3 L4.5,11 M9.5,3 L9.5,11" StrokeThickness="1.6" StrokeStartLineCap="Round" Width="14" Height="14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
               </ToggleButton>
-              <Button Name="BtnMore" Style="{StaticResource GlassIconButton}" Margin="0,0,2,0" ToolTip="More actions" Click="BtnMore_Click">
+              <Button Name="BtnMore" Style="{StaticResource GlassIconButton}" Margin="0,0,1,0" ToolTip="More actions" Click="BtnMore_Click">
                 <Path Data="M7,3 A0.9,0.9 0 1 0 7,3.01 M7,7 A0.9,0.9 0 1 0 7,7.01 M7,11 A0.9,0.9 0 1 0 7,11.01" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
               </Button>
               <Button Name="BtnClose" Style="{StaticResource GlassIconButton}" ToolTip="Exit" Click="BtnClose_Click">
@@ -84,6 +94,7 @@
               </Button>
             </StackPanel>
           </Grid>
+          </Border>
 
           <Border Name="LockedBadge" Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,4,12,0" CornerRadius="6" Padding="7,2" Background="#24FFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1" Visibility="Collapsed" IsHitTestVisible="False">
             <TextBlock Name="TxtLockedBadge" Text="LOCKED · F10" Foreground="#FFFFFF" FontSize="9.5" FontWeight="SemiBold" />
@@ -111,7 +122,8 @@
               <ItemsControl Name="FeedList" VerticalAlignment="Bottom">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Border Padding="8,6,10,7" Margin="0,0,4,2" CornerRadius="8"
+                    <Border Padding="{Binding RowPad}" Margin="0,0,4,3" CornerRadius="{Binding RowCorner}"
+                            HorizontalAlignment="{Binding RowAlign}"
                             Background="{Binding RowBgBrush}"
                             BorderBrush="{Binding RowBorderBrush}"
                             BorderThickness="0,0,0,1"
@@ -125,7 +137,7 @@
                         <EventTrigger RoutedEvent="Border.Loaded">
                           <BeginStoryboard>
                             <Storyboard>
-                              <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="6" To="0" Duration="0:0:0.165">
+                              <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="7" To="0" Duration="0:0:0.18">
                                 <DoubleAnimation.EasingFunction>
                                   <CubicEase EasingMode="EaseOut" />
                                 </DoubleAnimation.EasingFunction>
@@ -136,14 +148,14 @@
                       </Border.Triggers>
                       <Grid>
                         <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="3" />
+                          <ColumnDefinition Width="Auto" />
                           <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <!-- Crisp 3px speaker accent stripe -->
-                        <Border Grid.Column="0" CornerRadius="1.5" Background="{Binding SpeakerBrush}" Margin="0,2,0,2" />
-                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                        <!-- Crisp 3px speaker accent stripe (hidden in pure Netflix mode) -->
+                        <Border Grid.Column="0" Width="3" CornerRadius="1.5" Background="{Binding SpeakerBrush}" Margin="0,2,10,2" Visibility="{Binding StripeVis}" />
+                        <StackPanel Grid.Column="1">
                           <!-- Inline micro-header: clickable speaker name + timestamp -->
-                          <StackPanel Orientation="Horizontal" Margin="0,0,0,2" VerticalAlignment="Center">
+                          <StackPanel Orientation="Horizontal" Margin="0,0,0,2" VerticalAlignment="Center" HorizontalAlignment="{Binding RowAlign}">
                             <Ellipse Width="5" Height="5" Fill="{Binding SpeakerBrush}" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="{Binding LiveDotVis}" />
                             <TextBlock Text="{Binding MetaTag}" Foreground="{Binding SpeakerBrush}" FontSize="10" FontWeight="SemiBold"
                                        Cursor="Hand" ToolTip="Click to rename speaker"
@@ -152,10 +164,10 @@
                           </StackPanel>
                           <!-- Top & Bottom lines (clickable words on original line; click translated line to copy!) -->
                           <TextBlock Text="{Binding TopText}" Foreground="{Binding TopBrush}" FontSize="{Binding TopFontSize}"
-                                     FontWeight="{Binding TopWeight}" TextWrapping="Wrap" Margin="0,0,0,2" Visibility="{Binding TopVis}"
+                                     FontWeight="{Binding TopWeight}" TextWrapping="Wrap" TextAlignment="{Binding TextAlign}" Margin="0,0,0,2" Visibility="{Binding TopVis}"
                                      Cursor="Hand" Tag="Top" MouseLeftButtonUp="SubtitleLine_MouseLeftButtonUp" />
                           <TextBlock Text="{Binding BottomText}" Foreground="{Binding BottomBrush}" FontSize="{Binding BottomFontSize}"
-                                     FontWeight="{Binding BottomWeight}" TextWrapping="Wrap" Visibility="{Binding BottomVis}"
+                                     FontWeight="{Binding BottomWeight}" TextWrapping="Wrap" TextAlignment="{Binding TextAlign}" Visibility="{Binding BottomVis}"
                                      Cursor="Hand" Tag="Bottom" MouseLeftButtonUp="SubtitleLine_MouseLeftButtonUp" />
                         </StackPanel>
                       </Grid>
@@ -186,6 +198,43 @@
               </Border>
             </Popup>
 
+            <!-- Apple-Style Quick-Tune Capsule Popup (Font, Opacity, Model Tier, Eco, +EN) -->
+            <Popup Name="TunePopup" StaysOpen="False" PlacementTarget="{Binding ElementName=BtnTune}" Placement="Bottom" AllowsTransparency="True" VerticalOffset="6" Closed="TunePopup_Closed">
+              <Border Width="244" Background="#FA0A0C12" BorderBrush="#2CFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12">
+                <StackPanel>
+                  <Grid Margin="0,0,0,2">
+                    <TextBlock Name="LblQuickFont" Text="TEXT SIZE" Style="{StaticResource EyebrowLabel}" Margin="0" />
+                    <TextBlock Name="TxtQuickFontVal" Text="17 px" Foreground="#F4F6FA" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                  </Grid>
+                  <Slider Name="SldQuickFont" Minimum="13" Maximum="32" Value="17" Style="{StaticResource MonoSlider}" Margin="0,0,0,10" ValueChanged="QuickTuneSliders_Changed" />
+
+                  <Grid Margin="0,0,0,2">
+                    <TextBlock Name="LblQuickOpacity" Text="OPACITY" Style="{StaticResource EyebrowLabel}" Margin="0" />
+                    <TextBlock Name="TxtQuickOpacityVal" Text="82%" Foreground="#F4F6FA" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                  </Grid>
+                  <Slider Name="SldQuickOpacity" Minimum="35" Maximum="98" Value="82" Style="{StaticResource MonoSlider}" Margin="0,0,0,10" ValueChanged="QuickTuneSliders_Changed" />
+
+                  <TextBlock Name="LblQuickModel" Text="WHISPER MODEL" Style="{StaticResource EyebrowLabel}" />
+                  <Border Background="#13161E" BorderBrush="#1CFFFFFF" BorderThickness="1" CornerRadius="8" Padding="2" Margin="0,0,0,10">
+                    <UniformGrid Columns="3">
+                      <RadioButton Name="RbQuickBase" Content="Base" GroupName="QuickModel" Style="{StaticResource MonoSegmentRadio}" Height="24" FontSize="10.5" Click="QuickModel_Click" />
+                      <RadioButton Name="RbQuickSmall" Content="Small" GroupName="QuickModel" Style="{StaticResource MonoSegmentRadio}" Height="24" FontSize="10.5" Click="QuickModel_Click" />
+                      <RadioButton Name="RbQuickTurbo" Content="Turbo" GroupName="QuickModel" Style="{StaticResource MonoSegmentRadio}" Height="24" FontSize="10.5" Click="QuickModel_Click" />
+                    </UniformGrid>
+                  </Border>
+
+                  <Grid Height="26" Margin="0,0,0,2">
+                    <TextBlock Name="LblQuickEco" Text="Low GPU (Eco)" Foreground="#CBD5E1" FontSize="11.5" VerticalAlignment="Center" />
+                    <CheckBox Name="ChkQuickEco" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="QuickEco_Click" />
+                  </Grid>
+                  <Grid Height="26" Name="QuickEnRow">
+                    <TextBlock Name="LblQuickEn" Text="Also recognize English (+EN)" Foreground="#CBD5E1" FontSize="11.5" VerticalAlignment="Center" />
+                    <CheckBox Name="ChkQuickEn" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="QuickEn_Click" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </Popup>
+
             <!-- Language Reactor style Click-a-Word Dictionary Popup -->
             <Popup Name="WordPopup" StaysOpen="False" Placement="Mouse" AllowsTransparency="True" VerticalOffset="8">
               <Border Background="#FA10131A" BorderBrush="#32FFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,9" MaxWidth="280">
@@ -212,6 +261,7 @@
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="*" />
                   <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Border Grid.Column="0" Background="#16FFFFFF" CornerRadius="6" Padding="7,3" Margin="0,0,8,0" VerticalAlignment="Center">
                   <TextBlock Name="TxtReplyDir" Text="TR → FR" Foreground="#A3E635" FontSize="10" FontWeight="SemiBold" />
@@ -220,7 +270,10 @@
                   <TextBox Name="TxtReplyInput" Style="{StaticResource MonoTextBox}" Height="26" FontSize="11.5" Padding="8,0" TextChanged="TxtReplyInput_TextChanged" KeyDown="TxtReplyInput_KeyDown" />
                   <TextBlock Name="TxtReplyPlaceholder" Text="Type a reply and press Enter…" Foreground="#6B7486" FontSize="11" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
                 </Grid>
-                <Button Name="BtnReplySend" Grid.Column="2" Content="↵" Style="{StaticResource MonoPrimaryButton}" Height="26" Padding="10,0" Margin="6,0,0,0" Click="BtnReplySend_Click" />
+                <Button Name="BtnReplySpeak" Grid.Column="2" Style="{StaticResource GlassIconButton}" Height="26" Width="26" Margin="6,0,0,0" ToolTip="Speak reply aloud (Alt+T)" Click="BtnReplySpeak_Click">
+                  <Path Data="M1.5,5 L4,5 L7,2.5 L7,11.5 L4,9 L1.5,9 Z M9.5,4.2 C11.2,5.6 11.2,8.4 9.5,9.8 M11.5,2.5 C14,4.8 14,9.2 11.5,11.5" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Button Name="BtnReplySend" Grid.Column="3" Content="↵" Style="{StaticResource MonoPrimaryButton}" Height="26" Padding="10,0" Margin="5,0,0,0" Click="BtnReplySend_Click" />
               </Grid>
               <TextBlock Name="TxtReplyOutput" Text="" Foreground="#34D399" FontSize="11.5" FontWeight="Medium" Margin="2,5,2,0" TextWrapping="Wrap" Visibility="Collapsed" />
             </StackPanel>
@@ -279,7 +332,7 @@
           </Grid>
 
           <!-- Resize grip -->
-          <Canvas Grid.Row="2" Grid.RowSpan="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="12" Height="12" Margin="0,0,6,6" IsHitTestVisible="False" Opacity="0.28">
+          <Canvas Name="ResizeGrip" Grid.Row="2" Grid.RowSpan="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="12" Height="12" Margin="0,0,6,6" IsHitTestVisible="False" Opacity="0.28">
             <Line X1="4" Y1="11" X2="11" Y2="4" Stroke="#FFFFFF" StrokeThickness="1" />
             <Line X1="8" Y1="11" X2="11" Y2="8" Stroke="#FFFFFF" StrokeThickness="1" />
           </Canvas>

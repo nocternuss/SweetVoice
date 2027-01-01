@@ -424,6 +424,34 @@
     </Setter>
   </Style>
 
+  <!-- Apple-Grade Quick-Start Preset Card -->
+  <Style x:Key="QuickStartCard" TargetType="{x:Type Button}">
+    <Setter Property="Background" Value="#11151E" />
+    <Setter Property="BorderBrush" Value="#1AFFFFFF" />
+    <Setter Property="Foreground" Value="#F4F6FA" />
+    <Setter Property="Padding" Value="11,9" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Button}">
+          <Border Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="#181E2B" />
+              <Setter TargetName="Bd" Property="BorderBrush" Value="#3CFFFFFF" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="#202838" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="{x:Type ScrollBar}" TargetType="{x:Type ScrollBar}">
     <Setter Property="Width" Value="4" />
     <Setter Property="MinWidth" Value="4" />

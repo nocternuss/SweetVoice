@@ -123,9 +123,15 @@ public partial class SettingsWindow : Window
 			case "HighContrast": RbThemeContrast.IsChecked = true; break;
 			default: RbThemeCarbon.IsChecked = true; break;
 		}
-		if (ResultSettings.DisplayMode == "Cinema") RbModeCinema.IsChecked = true;
-		else RbModeFeed.IsChecked = true;
+		switch (ResultSettings.DisplayMode)
+		{
+			case "Cinema": RbModeCinema.IsChecked = true; break;
+			case "Island": RbModeIsland.IsChecked = true; break;
+			case "Netflix": RbModeNetflix.IsChecked = true; break;
+			default: RbModeFeed.IsChecked = true; break;
+		}
 		ChkDualMic.IsChecked = ResultSettings.IncludeMic;
+		ChkAutoSpeak.IsChecked = ResultSettings.AutoSpeakReplies;
 		ChkAllowEnMix.IsChecked = ResultSettings.AllowEnglishMixing;
 		ChkTrOnTop.IsChecked = !ResultSettings.OriginalOnTop;
 		ChkGlassBlur.IsChecked = ResultSettings.EnableGlassBlur;
@@ -142,6 +148,7 @@ public partial class SettingsWindow : Window
 		BindLanguageCombos(ResultSettings.SourceIso, ResultSettings.TargetIso);
 		BindEngineModeCombo(ResultSettings.EngineName);
 		RefreshAudioSources(ResultSettings.AudioSourceId);
+		RefreshTtsOutputs(ResultSettings.TtsOutputDeviceId);
 
 		SldOpacity.Value = ResultSettings.OpacityPct;
 		SldFont.Value = ResultSettings.FontSize;
@@ -225,9 +232,22 @@ public partial class SettingsWindow : Window
 		LblDualMic.Text = Loc.Get("chk_dual_mic");
 		DualMicRow.ToolTip = Loc.Get("dual_mic_tip");
 		LblPreview.Text = Loc.Get("lbl_preview");
+		LblQuickStart.Text = Loc.Get("lbl_quickstart");
+		TxtQsGamingTitle.Text = Loc.Get("qs_gaming_title");
+		TxtQsGamingSub.Text = Loc.Get("qs_gaming_sub");
+		TxtQsMediaTitle.Text = Loc.Get("qs_media_title");
+		TxtQsMediaSub.Text = Loc.Get("qs_media_sub");
+		TxtQsMeetingTitle.Text = Loc.Get("qs_meeting_title");
+		TxtQsMeetingSub.Text = Loc.Get("qs_meeting_sub");
+		LblTtsOut.Text = Loc.Get("lbl_tts_out");
+		LblAutoSpeak.Text = Loc.Get("chk_auto_speak");
+		AutoSpeakRow.ToolTip = Loc.Get("tts_tip");
+		CmbTtsOutput.ToolTip = Loc.Get("tts_tip");
 		LblDisplayMode.Text = Loc.Get("lbl_display_mode");
-		RbModeFeed.Content = Loc.Get("mode_feed").Replace(" Mode", "").Replace(" Modu", "").Replace("Mode ", "");
-		RbModeCinema.Content = Loc.Get("mode_cinema").Replace(" Mode", "").Replace(" Modu", "").Replace("Mode ", "");
+		RbModeFeed.Content = Loc.Get("mode_feed_short");
+		RbModeCinema.Content = Loc.Get("mode_cinema_short");
+		RbModeIsland.Content = Loc.Get("mode_island_short");
+		RbModeNetflix.Content = Loc.Get("mode_netflix_short");
 		BtnExportAnki.Content = Loc.Get("btn_export_anki");
 		TxtVocabEmpty.Text = Loc.Get("vocab_empty");
 		BtnProbe.Content=Loc.Get("probe_button");
@@ -352,12 +372,14 @@ public partial class SettingsWindow : Window
 		string? curSrc = (CmbSource.SelectedItem as LangOption)?.Iso ?? ResultSettings.SourceIso;
 		string? curTgt = (CmbTarget.SelectedItem as LangOption)?.Iso ?? ResultSettings.TargetIso;
 		string? curAudio = (CmbAudio.SelectedItem as AudioSourceOption)?.Id ?? ResultSettings.AudioSourceId;
+		string? curTts = (CmbTtsOutput.SelectedItem as AudioOutputOption)?.Id ?? ResultSettings.TtsOutputDeviceId;
 		string curEng = SelectedEngineModeId;
 
 		_initializing = true;
 		BindLanguageCombos(curSrc, curTgt);
 		BindEngineModeCombo(curEng);
 		RefreshAudioSources(curAudio);
+		RefreshTtsOutputs(curTts);
 		_initializing = false;
 
 		ApplyLocalization();
@@ -426,6 +448,57 @@ public partial class SettingsWindow : Window
 		CmbAudio.SelectedItem = match ?? list[0];
 	}
 
+	private void RefreshTtsOutputs(string? preferredId)
+	{
+		List<AudioOutputOption> outputs = SpeechTtsService.ListOutputDevices();
+		CmbTtsOutput.ItemsSource = outputs;
+		CmbTtsOutput.SelectedItem = outputs.FirstOrDefault(o => o.Id.Equals(preferredId, StringComparison.OrdinalIgnoreCase)) ?? outputs[0];
+	}
+
+	private void BtnQuickStart_Click(object sender, RoutedEventArgs e)
+	{
+		if (sender is not Button btn || btn.Tag is not string tag) return;
+		if (tag == "gaming")
+		{
+			RbModeNetflix.IsChecked = true;
+			RbThemeCinema.IsChecked = true;
+			ChkFocus.IsChecked = true;
+			ChkDualMic.IsChecked = false;
+			ChkGlassBlur.IsChecked = true;
+			ChkStitch.IsChecked = true;
+		}
+		else if (tag == "media")
+		{
+			RbModeIsland.IsChecked = true;
+			RbThemeCarbon.IsChecked = true;
+			ChkFocus.IsChecked = false;
+			ChkDualMic.IsChecked = false;
+			ChkGlassBlur.IsChecked = true;
+			ChkStitch.IsChecked = true;
+		}
+		else if (tag == "meeting")
+		{
+			RbModeFeed.IsChecked = true;
+			RbThemeCarbon.IsChecked = true;
+			ChkFocus.IsChecked = false;
+			ChkDualMic.IsChecked = true;
+			ChkGlassBlur.IsChecked = true;
+			ChkStitch.IsChecked = true;
+		}
+		HighlightQuickStartCard(tag);
+		UpdateAppearancePreview();
+		PreviewSelected();
+	}
+
+	private void HighlightQuickStartCard(string activeTag)
+	{
+		var onBorder = new SolidColorBrush(Color.FromRgb(52, 211, 153));
+		var offBorder = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255));
+		BtnQsGaming.BorderBrush = activeTag == "gaming" ? onBorder : offBorder;
+		BtnQsMedia.BorderBrush = activeTag == "media" ? onBorder : offBorder;
+		BtnQsMeeting.BorderBrush = activeTag == "meeting" ? onBorder : offBorder;
+	}
+
 	private void BtnRefreshAudio_Click(object sender, RoutedEventArgs e)
 	{
 		string? preferredId = (CmbAudio.SelectedItem as AudioSourceOption)?.Id;
@@ -489,17 +562,33 @@ public partial class SettingsWindow : Window
 		bool trTop = ChkTrOnTop.IsChecked == true;
 		if (theme == "HighContrast")
 		{
+			PreviewSurface.CornerRadius = new CornerRadius(11);
 			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(250, 0, 0, 0));
 			PreviewSurface.BorderBrush = Brushes.White;
 		}
+		else if (CurrentDisplayMode == "Netflix")
+		{
+			PreviewSurface.CornerRadius = new CornerRadius(10);
+			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(204, 3, 4, 7));
+			PreviewSurface.BorderBrush = Brushes.Transparent;
+		}
+		else if (CurrentDisplayMode == "Island")
+		{
+			byte a = (byte)Math.Clamp((int)(op * 2.45), 115, 245);
+			PreviewSurface.CornerRadius = new CornerRadius(20);
+			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(a, 5, 7, 11));
+			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(52, 255, 255, 255));
+		}
 		else if (theme == "CinemaGlass")
 		{
+			PreviewSurface.CornerRadius = new CornerRadius(11);
 			byte a = (byte)Math.Clamp((int)(op * 1.45), 60, 175);
 			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(a, 5, 7, 11));
 			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(30, 255, 255, 255));
 		}
 		else
 		{
+			PreviewSurface.CornerRadius = new CornerRadius(11);
 			byte a = (byte)Math.Clamp((int)(op * 2.55), 85, 250);
 			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(a, 11, 13, 18));
 			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255));
@@ -568,6 +657,11 @@ public partial class SettingsWindow : Window
 	private string CurrentThemePreset =>
 		RbThemeCinema.IsChecked == true ? "CinemaGlass" :
 		RbThemeContrast.IsChecked == true ? "HighContrast" : "Carbon";
+
+	private string CurrentDisplayMode =>
+		RbModeNetflix.IsChecked == true ? "Netflix" :
+		RbModeIsland.IsChecked == true ? "Island" :
+		RbModeCinema.IsChecked == true ? "Cinema" : "Feed";
 
 	private string SelectedModelTier =>
 		RbModelTurbo.IsChecked == true && LocalWhisperService.IsTurboModelDownloaded ? "turbo" :
@@ -794,7 +888,9 @@ public partial class SettingsWindow : Window
 			AllowEnglishMixing = ChkAllowEnMix.IsChecked == true,
 			CustomNames = (TxtCustomNames.Text ?? "").Trim(),
 			ThemePreset = CurrentThemePreset,
-			DisplayMode = RbModeCinema.IsChecked == true ? "Cinema" : "Feed",
+			DisplayMode = CurrentDisplayMode,
+			TtsOutputDeviceId = (CmbTtsOutput.SelectedItem as AudioOutputOption)?.Id ?? "default",
+			AutoSpeakReplies = ChkAutoSpeak.IsChecked == true,
 			OriginalOnTop = ChkTrOnTop.IsChecked != true,
 			LocalModelTier = SelectedModelTier,
 			UseSmallWhisperModel = SelectedModelTier == "small",

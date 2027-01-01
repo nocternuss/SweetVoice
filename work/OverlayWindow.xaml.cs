@@ -39,6 +39,20 @@ public partial class OverlayWindow : Window
 	private static readonly SolidColorBrush StatusOkBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(52, 211, 153));
 	private static readonly SolidColorBrush StatusErrBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(248, 113, 113));
 	private static readonly SolidColorBrush StatusPausedBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(115, 122, 136));
+	private static readonly SolidColorBrush NetflixHoverBarBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(204, 6, 8, 12));
+	private static readonly SolidColorBrush TransparentBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(0, 0, 0, 0));
+	private static readonly SolidColorBrush WaveLiveBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(232, 52, 211, 153));
+	private static readonly SolidColorBrush[] WaveIdleBrushes =
+	{
+		FreezeBrush(System.Windows.Media.Color.FromArgb(102, 255, 255, 255)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(153, 255, 255, 255)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(216, 255, 255, 255)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(255, 255, 255, 255)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(216, 255, 255, 255)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(153, 255, 255, 255)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(102, 255, 255, 255))
+	};
+	private static readonly float[] WaveWeights = { 0.42f, 0.72f, 0.94f, 1.0f, 0.94f, 0.72f, 0.42f };
 
 	private static SolidColorBrush FreezeBrush(System.Windows.Media.Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
@@ -46,11 +60,17 @@ public partial class OverlayWindow : Window
 	private bool _isPaused;
 	private bool _isHistoryOpen;
 	private bool _isSettingsOpen;
+	private bool _isIslandCollapsed;
+	private bool _updatingQuickTune;
+	private bool _waveWasActive;
 	private bool _hasError;
 	private bool _mouseInside;
 	private bool _userScrolledUp;
 	private double _collapsedHeight;
+	private double _wavePhase;
 	private string _baseStatusText = "Nova-3 EU";
+	private string _lastReplySpokenText = "";
+	private string _lastReplySpokenLang = "en";
 	private float _smoothLevel;
 
 	private readonly Dictionary<int, UtteranceSlot> _slots = new Dictionary<int, UtteranceSlot>();
@@ -63,7 +83,8 @@ public partial class OverlayWindow : Window
 	private readonly ObservableCollection<HistoryRow> _history = new ObservableCollection<HistoryRow>();
 	private ICollectionView? _historyView;
 	private UpdateInfo? _pendingUpdate;
-	private float _lastB1, _lastB2, _lastB3, _lastB4;
+	private readonly float[] _lastBars = new float[7];
+	private Border[] _waveBars = Array.Empty<Border>();
 
 	private const double DrawerExtraHeight = 40.0;
 	private const double ReplyExtraHeight = 56.0;
@@ -73,12 +94,8 @@ public partial class OverlayWindow : Window
 	public OverlayWindow(AppSettings cfg)
 	{
 		InitializeComponent();
-		HoverToolbar.SizeChanged += (_,_) => {
-			bool compact = HoverToolbar.ActualWidth < 590;
-			Grid.SetColumnSpan(TxtStatus, compact ? 5 : 1);
-			Grid.SetColumn(TxtStatus, compact ? 0 : 4);
-			Grid.SetRow(TxtStatus, compact ? 1 : 0);
-		};
+		_waveBars = new[] { Bar1, Bar2, Bar3, Bar4, Bar5, Bar6, Bar7 };
+		HoverToolbar.SizeChanged += (_,_) => UpdateHeaderLayout();
 		_cfg = cfg;
 		Loc.Current = _cfg.UiLanguage;
 		_engine = new TranslationEngine(_translator);
@@ -114,7 +131,7 @@ public partial class OverlayWindow : Window
 				int mappedId = MapUnifiedUttId(isMic: false, upd.UttId);
 				SubtitleUpdate mapped = new SubtitleUpdate
 				{
-					UttId = mappedId, SpeakerId = upd.SpeakerId, DetectedLang = upd.DetectedLang,
+					UttId = mappedId, SpeakerId = upd.SpeakerId, SpeakerName = upd.SpeakerName, DetectedLang = upd.DetectedLang,
 					OriginalText = upd.OriginalText, TranslatedText = upd.TranslatedText,
 					IsFinal = upd.IsFinal, LatencyMs = upd.LatencyMs
 				};
@@ -158,6 +175,10 @@ public partial class OverlayWindow : Window
 		Win32Helper.RegisterHotKey(handle, Win32Helper.HOTKEY_HIDE, 0u, Win32Helper.VK_F8);
 		Win32Helper.RegisterHotKey(handle, Win32Helper.HOTKEY_PAUSE, 0u, Win32Helper.VK_F9);
 		Win32Helper.RegisterHotKey(handle, Win32Helper.HOTKEY_LOCK, 0u, Win32Helper.VK_F10);
+		Win32Helper.RegisterHotKey(handle, Win32Helper.HOTKEY_REPLY, Win32Helper.MOD_ALT, Win32Helper.VK_R);
+		Win32Helper.RegisterHotKey(handle, Win32Helper.HOTKEY_COPY, Win32Helper.MOD_ALT, Win32Helper.VK_C);
+		Win32Helper.RegisterHotKey(handle, Win32Helper.HOTKEY_SUMMARY, Win32Helper.MOD_ALT, Win32Helper.VK_S);
+		Win32Helper.RegisterHotKey(handle, Win32Helper.HOTKEY_SPEAK, Win32Helper.MOD_ALT, Win32Helper.VK_T);
 
 		SetupTrayIcon();
 		StartPipeline();
@@ -248,20 +269,60 @@ public partial class OverlayWindow : Window
 		}
 	}
 
+	private void UpdateHeaderLayout()
+	{
+		bool compact = !_isIslandCollapsed && HoverToolbar.ActualWidth > 0 && HoverToolbar.ActualWidth < 570;
+		Grid.SetColumnSpan(TxtStatus, compact ? 5 : 1);
+		Grid.SetColumn(TxtStatus, compact ? 0 : 4);
+		Grid.SetRow(TxtStatus, compact ? 1 : 0);
+		TxtStatus.TextWrapping = compact ? TextWrapping.Wrap : TextWrapping.NoWrap;
+	}
+
+	private string DisplayModeShortLabel(string mode) => mode switch
+	{
+		"Cinema" => Loc.Get("mode_cinema_short"),
+		"Island" => Loc.Get("mode_island_short"),
+		"Netflix" => Loc.Get("mode_netflix_short"),
+		_ => Loc.Get("mode_feed_short")
+	};
+
 	private void ApplyVisualSettings()
 	{
 		bool isCinema = _cfg.DisplayMode == "Cinema";
+		bool isIsland = _cfg.DisplayMode == "Island";
+		bool isNetflix = _cfg.DisplayMode == "Netflix";
 		string theme = _cfg.ThemePreset ?? "Carbon";
-		BtnDisplayMode.IsChecked = isCinema;
-		if (theme == "HighContrast")
+		TxtDisplayMode.Text = DisplayModeShortLabel(_cfg.DisplayMode);
+		if (!isIsland && _isIslandCollapsed) SetIslandCollapsed(false, animate: false);
+
+		if (isNetflix)
 		{
+			OuterRim.BorderThickness = new Thickness(0);
+			GlassRoot.Background = TransparentBrush;
+			GlassRoot.BorderBrush = TransparentBrush;
+			GlassRoot.BorderThickness = new Thickness(0);
+			SheenOverlay.Visibility = Visibility.Collapsed;
+			TopSpecularLine.Visibility = Visibility.Collapsed;
+			ResizeGrip.Visibility = _mouseInside ? Visibility.Visible : Visibility.Collapsed;
+			bool showBar = _mouseInside || _isReplyOpen || _isHistoryOpen || _isPaused || _hasError || TunePopup.IsOpen;
+			HeaderChrome.Background = showBar ? NetflixHoverBarBrush : TransparentBrush;
+			HoverToolbar.Opacity = showBar ? 1.0 : 0.0;
+		}
+		else if (theme == "HighContrast")
+		{
+			OuterRim.BorderThickness = new Thickness(1.5);
+			GlassRoot.BorderThickness = new Thickness(1);
 			GlassRoot.Background = FreezeBrush(Color.FromArgb(248, 0, 0, 0));
 			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(235, 255, 255, 255));
 			SheenOverlay.Visibility = Visibility.Collapsed;
 			TopSpecularLine.Visibility = Visibility.Collapsed;
+			HeaderChrome.Background = TransparentBrush;
+			ResizeGrip.Visibility = _isIslandCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
 		else if (theme == "CinemaGlass" || isCinema)
 		{
+			OuterRim.BorderThickness = new Thickness(1.5);
+			GlassRoot.BorderThickness = new Thickness(1);
 			byte a = _cfg.EnableGlassBlur
 				? (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.45), 65, 175)
 				: (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.75), 80, 195);
@@ -269,9 +330,13 @@ public partial class OverlayWindow : Window
 			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(36, 255, 255, 255));
 			SheenOverlay.Visibility = Visibility.Collapsed;
 			TopSpecularLine.Visibility = Visibility.Collapsed;
+			HeaderChrome.Background = TransparentBrush;
+			ResizeGrip.Visibility = _isIslandCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
 		else
 		{
+			OuterRim.BorderThickness = new Thickness(1.5);
+			GlassRoot.BorderThickness = new Thickness(1);
 			byte a = _cfg.EnableGlassBlur
 				? (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.38), 115, 238)
 				: (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.55), 130, 250);
@@ -279,16 +344,20 @@ public partial class OverlayWindow : Window
 			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(46, 255, 255, 255));
 			SheenOverlay.Visibility = Visibility.Visible;
 			TopSpecularLine.Visibility = Visibility.Visible;
+			HeaderChrome.Background = TransparentBrush;
+			ResizeGrip.Visibility = _isIslandCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
 		ApplyGlassBackdrop();
 
-		bool showPrev = isCinema ? true : _cfg.ShowPreviousLine;
+		bool compactTwo = isCinema || isNetflix;
+		bool showPrev = compactTwo ? true : _cfg.ShowPreviousLine;
 		foreach (HistoryRow row in _history)
 		{
 			row.FontSize = _cfg.FontSize;
 			row.ShowOriginal = _cfg.ShowOriginal;
 			row.OriginalOnTop = _cfg.OriginalOnTop;
 			row.IsCinemaMode = isCinema;
+			row.IsNetflixMode = isNetflix;
 			row.ThemePreset = theme;
 			row.ShowWhenInactive = showPrev;
 		}
@@ -303,7 +372,7 @@ public partial class OverlayWindow : Window
 	private void ApplyGlassBackdrop()
 	{
 		string theme = _cfg.ThemePreset ?? "Carbon";
-		bool blurOn = _cfg.EnableGlassBlur && theme != "HighContrast";
+		bool blurOn = _cfg.EnableGlassBlur && theme != "HighContrast" && _cfg.DisplayMode != "Netflix";
 		byte alpha = (theme == "CinemaGlass" || _cfg.DisplayMode == "Cinema")
 			? (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.35), 48, 165)
 			: (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.05), 80, 215);
@@ -312,12 +381,12 @@ public partial class OverlayWindow : Window
 
 	private void ApplyCinemaVisibility()
 	{
-		bool isCinema = _cfg.DisplayMode == "Cinema";
+		bool compactTwo = _cfg.DisplayMode is "Cinema" or "Netflix";
 		int total = _history.Count;
 		for (int i = 0; i < total; i++)
 		{
 			HistoryRow row = _history[i];
-			if (isCinema)
+			if (compactTwo)
 			{
 				row.ShowWhenInactive = i >= total - 2;
 			}
@@ -325,6 +394,46 @@ public partial class OverlayWindow : Window
 			{
 				row.ShowWhenInactive = _cfg.ShowPreviousLine;
 			}
+		}
+	}
+
+	private void SetIslandCollapsed(bool collapsed, bool animate)
+	{
+		if (_isIslandCollapsed == collapsed) return;
+		_isIslandCollapsed = collapsed;
+
+		const double pillHeight = 46.0;
+		double expandedHeight = Math.Max(130.0, _collapsedHeight) + ExtraChromeHeight;
+		double targetH = collapsed ? pillHeight : expandedHeight;
+		double currentH = ActualHeight > 10 ? ActualHeight : Height;
+
+		Rect wa = SystemParameters.WorkArea;
+		bool bottomAnchored = (Top + currentH * 0.5) > (wa.Top + wa.Height * 0.5);
+		double targetTop = bottomAnchored ? Math.Clamp(Top + (currentH - targetH), wa.Top, wa.Bottom - targetH) : Top;
+
+		MinHeight = collapsed ? 42.0 : 130.0;
+		OuterRim.CornerRadius = new CornerRadius(collapsed ? 22 : 15);
+		GlassRoot.CornerRadius = new CornerRadius(collapsed ? 21 : 14);
+		SheenOverlay.CornerRadius = new CornerRadius(collapsed ? 21 : 14);
+		SubtitleArea.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+		ResizeGrip.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+		UpdateHeaderLayout();
+
+		if (animate && IsLoaded)
+		{
+			var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+			var dur = TimeSpan.FromMilliseconds(210);
+			BeginAnimation(Window.HeightProperty, new DoubleAnimation(targetH, dur) { EasingFunction = ease });
+			if (bottomAnchored && Math.Abs(targetTop - Top) > 0.5)
+				BeginAnimation(Window.TopProperty, new DoubleAnimation(targetTop, dur) { EasingFunction = ease });
+			AnimateHeaderOpacity(collapsed ? 0.88 : (_mouseInside ? 1.0 : 0.72));
+		}
+		else
+		{
+			BeginAnimation(Window.HeightProperty, null);
+			BeginAnimation(Window.TopProperty, null);
+			Height = targetH;
+			if (bottomAnchored) Top = targetTop;
 		}
 	}
 
@@ -341,8 +450,17 @@ public partial class OverlayWindow : Window
 
 		BtnLangPill.ToolTip = Loc.Get("tip_lang_pill");
 		BtnAudioPill.ToolTip = Loc.Get("tip_audio_pill");
-		BtnReplyToggle.ToolTip = Loc.Get("tip_reply");
 		BtnDisplayMode.ToolTip = Loc.Get("tip_display_mode");
+		TxtDisplayMode.Text = DisplayModeShortLabel(_cfg.DisplayMode);
+		BtnCopyLast.ToolTip = Loc.Get("tip_copy_last");
+		BtnTune.ToolTip = Loc.Get("tip_tune");
+		BtnReplyToggle.ToolTip = Loc.Get("tip_reply");
+		BtnReplySpeak.ToolTip = Loc.Get("tip_speak_reply");
+		LblQuickFont.Text = Loc.Get("lbl_font_size");
+		LblQuickOpacity.Text = Loc.Get("lbl_opacity");
+		LblQuickModel.Text = Loc.Get("tune_model");
+		LblQuickEco.Text = Loc.Get("tune_eco");
+		LblQuickEn.Text = Loc.Get("universal_en_note");
 		BtnToggleHistory.ToolTip = Loc.Get("tip_history");
 		BtnLock.ToolTip = Loc.Get("tip_lock");
 		BtnPause.ToolTip = Loc.Get("tip_pause");
@@ -592,12 +710,12 @@ public partial class OverlayWindow : Window
 		}
 		presetMenu.Items.Add(MakePreset("preset_gaming", () =>
 		{
-			_cfg.DisplayMode = "Cinema"; _cfg.ThemePreset = "CinemaGlass"; _cfg.FocusVocals = true;
+			_cfg.DisplayMode = "Netflix"; _cfg.ThemePreset = "CinemaGlass"; _cfg.FocusVocals = true;
 			_cfg.IncludeMic = false; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true;
 		}));
 		presetMenu.Items.Add(MakePreset("preset_media", () =>
 		{
-			_cfg.DisplayMode = "Feed"; _cfg.ThemePreset = "Carbon"; _cfg.FocusVocals = false;
+			_cfg.DisplayMode = "Island"; _cfg.ThemePreset = "Carbon"; _cfg.FocusVocals = false;
 			_cfg.IncludeMic = false; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true;
 		}));
 		presetMenu.Items.Add(MakePreset("preset_meeting", () =>
@@ -628,13 +746,112 @@ public partial class OverlayWindow : Window
 
 	private void BtnDisplayMode_Click(object sender, RoutedEventArgs e)
 	{
-		_cfg.DisplayMode = BtnDisplayMode.IsChecked == true ? "Cinema" : "Feed";
+		_cfg.DisplayMode = _cfg.DisplayMode switch
+		{
+			"Feed" => "Cinema",
+			"Cinema" => "Island",
+			"Island" => "Netflix",
+			_ => "Feed"
+		};
 		_cfg.Save();
 		ApplyVisualSettings();
-		if (_cfg.DisplayMode == "Cinema" && !_mouseInside && !_isHistoryOpen && !_isPaused && !_hasError)
+		if (_cfg.DisplayMode is "Cinema" or "Netflix" && !_mouseInside && !_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError && !TunePopup.IsOpen)
 			AnimateHeaderOpacity(0.0);
 		else
 			AnimateHeaderOpacity(1.0);
+	}
+
+	private void BtnCopyLast_Click(object sender, RoutedEventArgs e) => CopyLatestTranslation();
+
+	private void CopyLatestTranslation()
+	{
+		for (int i = _history.Count - 1; i >= 0; i--)
+		{
+			string txt = !string.IsNullOrWhiteSpace(_history[i].TranslatedText) ? _history[i].TranslatedText : _history[i].OriginalText;
+			if (!string.IsNullOrWhiteSpace(txt))
+			{
+				CopyTextWithToast(txt);
+				return;
+			}
+		}
+	}
+
+	private void BtnTune_Click(object sender, RoutedEventArgs e)
+	{
+		if (BtnTune.IsChecked == true)
+		{
+			if (_isIslandCollapsed) SetIslandCollapsed(false, animate: true);
+			_updatingQuickTune = true;
+			SldQuickFont.Value = _cfg.FontSize;
+			TxtQuickFontVal.Text = $"{_cfg.FontSize} px";
+			SldQuickOpacity.Value = _cfg.OpacityPct;
+			TxtQuickOpacityVal.Text = $"{_cfg.OpacityPct}%";
+			RbQuickSmall.IsEnabled = LocalWhisperService.IsSmallModelDownloaded;
+			RbQuickTurbo.IsEnabled = LocalWhisperService.IsTurboModelDownloaded;
+			RbQuickBase.IsChecked = _cfg.LocalModelTier == "base";
+			RbQuickSmall.IsChecked = _cfg.LocalModelTier == "small" && RbQuickSmall.IsEnabled;
+			RbQuickTurbo.IsChecked = _cfg.LocalModelTier == "turbo" && RbQuickTurbo.IsEnabled;
+			if (RbQuickSmall.IsChecked != true && RbQuickTurbo.IsChecked != true) RbQuickBase.IsChecked = true;
+			ChkQuickEco.IsChecked = _cfg.EcoMode;
+			ChkQuickEn.IsChecked = _cfg.AllowEnglishMixing;
+			QuickEnRow.Visibility = _cfg.SourceIso is "auto" or "en" or "" ? Visibility.Collapsed : Visibility.Visible;
+			_updatingQuickTune = false;
+			TunePopup.IsOpen = true;
+			AnimateHeaderOpacity(1.0);
+		}
+		else
+		{
+			TunePopup.IsOpen = false;
+		}
+	}
+
+	private void TunePopup_Closed(object? sender, EventArgs e)
+	{
+		BtnTune.IsChecked = false;
+		if (!_mouseInside && !_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError)
+		{
+			if (_cfg.DisplayMode == "Netflix") HeaderChrome.Background = TransparentBrush;
+			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Netflix" ? 0.0 : 0.24);
+		}
+	}
+
+	private void QuickTuneSliders_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+	{
+		if (_updatingQuickTune || _cfg == null) return;
+		_cfg.FontSize = (int)Math.Round(SldQuickFont.Value);
+		_cfg.OpacityPct = (int)Math.Round(SldQuickOpacity.Value);
+		TxtQuickFontVal.Text = $"{_cfg.FontSize} px";
+		TxtQuickOpacityVal.Text = $"{_cfg.OpacityPct}%";
+		_cfg.Save();
+		ApplyVisualSettings();
+	}
+
+	private void QuickModel_Click(object sender, RoutedEventArgs e)
+	{
+		if (_updatingQuickTune) return;
+		string tier = RbQuickTurbo.IsChecked == true ? "turbo" : RbQuickSmall.IsChecked == true ? "small" : "base";
+		if (_cfg.LocalModelTier == tier) return;
+		_cfg.LocalModelTier = tier;
+		_cfg.UseSmallWhisperModel = tier == "small";
+		_cfg.Save();
+		StartPipeline();
+	}
+
+	private void QuickEco_Click(object sender, RoutedEventArgs e)
+	{
+		if (_updatingQuickTune) return;
+		_cfg.EcoMode = ChkQuickEco.IsChecked == true;
+		_cfg.Save();
+		StartPipeline();
+	}
+
+	private void QuickEn_Click(object sender, RoutedEventArgs e)
+	{
+		if (_updatingQuickTune) return;
+		_cfg.AllowEnglishMixing = ChkQuickEn.IsChecked == true;
+		_cfg.Save();
+		ApplyVisualSettings();
+		StartPipeline();
 	}
 
 	private string SourceShortLabel()
@@ -739,6 +956,12 @@ public partial class OverlayWindow : Window
 					};
 					if (_isPaused && (!youUpd.IsFinal || !_slots.ContainsKey(youUpd.UttId))) return;
 					HandleSubtitleUpdate(youUpd);
+					if (youUpd.IsFinal && _cfg.AutoSpeakReplies && !string.IsNullOrWhiteSpace(youUpd.TranslatedText))
+					{
+						_lastReplySpokenText = youUpd.TranslatedText;
+						_lastReplySpokenLang = ResolveReplyTargetIso();
+						_ = SpeakReplyTextAsync(_lastReplySpokenText, _lastReplySpokenLang);
+					}
 				});
 			};
 			int sr = micAudio.Start("mic:default");
@@ -864,16 +1087,47 @@ public partial class OverlayWindow : Window
 	{
 		UpdateHint();
 		float target = _isPaused ? 0f : _audio.CurrentLevel;
-		_smoothLevel = _smoothLevel * 0.62f + target * 0.38f;
-		// B2 fix: skip WPF layout/property invalidations when visualizer height changed by < 0.015px!
-		float b1 = Math.Clamp(3f + _smoothLevel * 7.5f, 3f, 12f);
-		float b2 = Math.Clamp(3f + _smoothLevel * 11f, 3f, 14f);
-		float b3 = Math.Clamp(3f + _smoothLevel * 9f, 3f, 13f);
-		float b4 = Math.Clamp(3f + _smoothLevel * 6.5f, 3f, 11f);
-		if (MathF.Abs(b1 - _lastB1) >= 0.015f) { _lastB1 = b1; Bar1.Height = b1; }
-		if (MathF.Abs(b2 - _lastB2) >= 0.015f) { _lastB2 = b2; Bar2.Height = b2; }
-		if (MathF.Abs(b3 - _lastB3) >= 0.015f) { _lastB3 = b3; Bar3.Height = b3; }
-		if (MathF.Abs(b4 - _lastB4) >= 0.015f) { _lastB4 = b4; Bar4.Height = b4; }
+		// Asymmetric Apple-style spring envelope: fast attack, silky exponential release
+		float alpha = target > _smoothLevel ? 0.44f : 0.22f;
+		_smoothLevel = _smoothLevel * (1f - alpha) + target * alpha;
+		if (_smoothLevel < 0.002f) _smoothLevel = 0f;
+
+		bool active = _smoothLevel >= 0.025f;
+		if (active) _wavePhase += 0.38;
+
+		if (active != _waveWasActive)
+		{
+			_waveWasActive = active;
+			for (int i = 0; i < _waveBars.Length; i++)
+				_waveBars[i].Background = active ? WaveLiveBrush : WaveIdleBrushes[i];
+		}
+
+		// Delta-gated 7-bar organic waveform: zero WPF layout writes when silent (0% idle CPU)
+		for (int i = 0; i < _waveBars.Length; i++)
+		{
+			float mod = active ? (0.76f + 0.24f * (float)Math.Sin(_wavePhase + i * 0.85)) : 1f;
+			float h = Math.Clamp(3f + _smoothLevel * 11.5f * WaveWeights[i] * mod, 3f, 14f);
+			if (MathF.Abs(h - _lastBars[i]) >= 0.02f)
+			{
+				_lastBars[i] = h;
+				_waveBars[i].Height = h;
+			}
+		}
+
+		if (_cfg.DisplayMode == "Island" && IsLoaded)
+		{
+			long now = Environment.TickCount64;
+			bool shouldCollapse = !_mouseInside && !_isHistoryOpen && !_isReplyOpen && !_hasError && !_isPaused && !_isLocked && !TunePopup.IsOpen &&
+				(_recognized == 0 || now - _recognized > 4500);
+			if (shouldCollapse != _isIslandCollapsed)
+			{
+				SetIslandCollapsed(shouldCollapse, animate: true);
+				if (shouldCollapse && !_hasError && !_isPaused)
+					TxtStatus.Text = Loc.Get("island_idle");
+				else if (!shouldCollapse && !_hasError && !_isPaused && TxtStatus.Text == Loc.Get("island_idle"))
+					TxtStatus.Text = _baseStatusText;
+			}
+		}
 	}
 
 	private void HandleSubtitleUpdate(SubtitleUpdate upd)
@@ -889,6 +1143,9 @@ public partial class OverlayWindow : Window
 		}
 
 		_recognized=Environment.TickCount64;
+		if (_isIslandCollapsed) SetIslandCollapsed(false, animate: true);
+		if (upd.SpeakerId >= 0 && !string.IsNullOrWhiteSpace(upd.SpeakerName) && !_speakerNames.ContainsKey(upd.SpeakerId))
+			_speakerNames[upd.SpeakerId] = upd.SpeakerName;
 		if (!_slots.TryGetValue(upd.UttId, out UtteranceSlot? slot))
 		{
 			slot = new UtteranceSlot { UttId = upd.UttId };
@@ -1043,8 +1300,9 @@ public partial class OverlayWindow : Window
 			slot.HistoryRef.IsActive = isActive;
 			slot.HistoryRef.OriginalOnTop = _cfg.OriginalOnTop;
 			slot.HistoryRef.IsCinemaMode = _cfg.DisplayMode == "Cinema";
+			slot.HistoryRef.IsNetflixMode = _cfg.DisplayMode == "Netflix";
 			slot.HistoryRef.ThemePreset = _cfg.ThemePreset;
-			if (_cfg.DisplayMode != "Cinema") slot.HistoryRef.ShowWhenInactive = _cfg.ShowPreviousLine;
+			if (_cfg.DisplayMode is not ("Cinema" or "Netflix")) slot.HistoryRef.ShowWhenInactive = _cfg.ShowPreviousLine;
 			if (!string.IsNullOrWhiteSpace(slot.OriginalText)) slot.HistoryRef.OriginalText = slot.OriginalText;
 			if (!string.IsNullOrWhiteSpace(slot.TranslatedText)) slot.HistoryRef.TranslatedText = slot.TranslatedText;
 			return;
@@ -1063,6 +1321,7 @@ public partial class OverlayWindow : Window
 			ShowOriginal = _cfg.ShowOriginal,
 			OriginalOnTop = _cfg.OriginalOnTop,
 			IsCinemaMode = _cfg.DisplayMode == "Cinema",
+			IsNetflixMode = _cfg.DisplayMode == "Netflix",
 			ThemePreset = _cfg.ThemePreset,
 			ShowWhenInactive = _cfg.ShowPreviousLine,
 			FontSize = _cfg.FontSize
@@ -1076,7 +1335,7 @@ public partial class OverlayWindow : Window
 		{
 			_history.RemoveAt(0);
 		}
-		if (_cfg.DisplayMode == "Cinema") ApplyCinemaVisibility();
+		if (_cfg.DisplayMode is "Cinema" or "Netflix") ApplyCinemaVisibility();
 
 		TxtHistoryCount.Text = $"· {_history.Count} {Loc.Get("history_unit")}";
 	}
@@ -1109,6 +1368,7 @@ public partial class OverlayWindow : Window
 		if (name.Length > 20) name = name[..20];
 		if (name.Length == 0) _speakerNames.Remove(_renamingSpeakerId);
 		else _speakerNames[_renamingSpeakerId] = name;
+		_engine.RememberSpeakerName(_renamingSpeakerId, name);
 		foreach (HistoryRow r in _history.Where(x => x.SpeakerId == _renamingSpeakerId))
 		{
 			string baseMeta = _slots.TryGetValue(r.UttId, out var slot) ? slot.MetaTag : r.MetaTag;
@@ -1116,7 +1376,22 @@ public partial class OverlayWindow : Window
 			string langSuffix = dot >= 0 ? " " + baseMeta[dot..] : "";
 			r.MetaTag = (name.Length > 0 ? name : $"S{_renamingSpeakerId + 1}") + langSuffix;
 		}
+		if (name.Length > 0) ShowBriefToast(Loc.Get("speaker_saved_toast"));
 		_renamingSpeakerId = -1;
+	}
+
+	private async void ShowBriefToast(string label)
+	{
+		try
+		{
+			string prev = TxtStatus.Text;
+			TxtStatus.Text = $"{_baseStatusText} · {label}";
+			await System.Threading.Tasks.Task.Delay(1200);
+			if (TxtStatus.Text.EndsWith(label)) TxtStatus.Text = prev;
+		}
+		catch
+		{
+		}
 	}
 
 	private async void CopyTextWithToast(string text)
@@ -1253,17 +1528,21 @@ public partial class OverlayWindow : Window
 	private void BtnReplyToggle_Click(object sender, RoutedEventArgs e)
 	{
 		_isReplyOpen = BtnReplyToggle.IsChecked == true;
+		if (_isReplyOpen && _isIslandCollapsed) SetIslandCollapsed(false, animate: false);
 		ReplyBar.Visibility = _isReplyOpen ? Visibility.Visible : Visibility.Collapsed;
+		BeginAnimation(Window.HeightProperty, null);
 		Height = _collapsedHeight + ExtraChromeHeight;
 		UpdateReplyDirectionLabel();
 		if (_isReplyOpen)
 		{
+			if (_cfg.DisplayMode == "Netflix") HeaderChrome.Background = NetflixHoverBarBrush;
 			AnimateHeaderOpacity(1.0);
 			TxtReplyInput.Focus();
 		}
 		else if (!_mouseInside && !_isHistoryOpen)
 		{
-			AnimateHeaderOpacity(_cfg.DisplayMode == "Cinema" ? 0.0 : 0.24);
+			if (_cfg.DisplayMode == "Netflix") HeaderChrome.Background = TransparentBrush;
+			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Netflix" ? 0.0 : 0.24);
 		}
 	}
 
@@ -1278,9 +1557,24 @@ public partial class OverlayWindow : Window
 		else if (e.Key == Key.Escape) { BtnReplyToggle.IsChecked = false; BtnReplyToggle_Click(sender, e); }
 	}
 
-	private void BtnReplySend_Click(object sender, RoutedEventArgs e) => TranslateQuickReplyAsync();
+	private void BtnReplySend_Click(object sender, RoutedEventArgs e) => TranslateQuickReplyAsync(forceSpeak: false);
 
-	private async void TranslateQuickReplyAsync()
+	private void BtnReplySpeak_Click(object sender, RoutedEventArgs e)
+	{
+		if (!string.IsNullOrWhiteSpace(TxtReplyInput.Text))
+			TranslateQuickReplyAsync(forceSpeak: true);
+		else if (!string.IsNullOrWhiteSpace(_lastReplySpokenText))
+			_ = SpeakReplyTextAsync(_lastReplySpokenText, _lastReplySpokenLang);
+	}
+
+	private async System.Threading.Tasks.Task SpeakReplyTextAsync(string text, string langIso)
+	{
+		if (string.IsNullOrWhiteSpace(text)) return;
+		ShowBriefToast(Loc.Get("tts_speaking"));
+		await SpeechTtsService.SpeakAsync(text, langIso, _cfg.TtsOutputDeviceId);
+	}
+
+	private async void TranslateQuickReplyAsync(bool forceSpeak = false)
 	{
 		string input = (TxtReplyInput.Text ?? "").Trim();
 		if (input.Length == 0) return;
@@ -1292,10 +1586,14 @@ public partial class OverlayWindow : Window
 			var res = await _translator.TranslateAsync(input, _cfg.TargetIso, tgt, isFinal: true, cts.Token, _cfg.TargetIso);
 			if (res.Success && !string.IsNullOrWhiteSpace(res.TranslatedText))
 			{
+				_lastReplySpokenText = res.TranslatedText;
+				_lastReplySpokenLang = tgt;
 				TxtReplyOutput.Text = res.TranslatedText;
 				TxtReplyOutput.Visibility = Visibility.Visible;
 				CopyTextWithToast(res.TranslatedText);
 				TxtReplyInput.Clear();
+				if (forceSpeak || _cfg.AutoSpeakReplies)
+					_ = SpeakReplyTextAsync(res.TranslatedText, tgt);
 			}
 			else
 			{
@@ -1387,15 +1685,26 @@ public partial class OverlayWindow : Window
 	private void Window_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
 	{
 		_mouseInside = true;
+		if (_isIslandCollapsed) SetIslandCollapsed(false, animate: true);
+		if (_cfg.DisplayMode == "Netflix")
+		{
+			HeaderChrome.Background = NetflixHoverBarBrush;
+			ResizeGrip.Visibility = Visibility.Visible;
+		}
 		AnimateHeaderOpacity(1.0);
 	}
 
 	private void Window_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
 	{
 		_mouseInside = false;
-		if (!_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError && !_isLocked)
+		if (!_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError && !_isLocked && !TunePopup.IsOpen)
 		{
-			AnimateHeaderOpacity(_cfg.DisplayMode == "Cinema" ? 0.0 : 0.24);
+			if (_cfg.DisplayMode == "Netflix")
+			{
+				HeaderChrome.Background = TransparentBrush;
+				ResizeGrip.Visibility = Visibility.Collapsed;
+			}
+			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Netflix" ? 0.0 : 0.24);
 		}
 	}
 
@@ -1472,23 +1781,27 @@ public partial class OverlayWindow : Window
 		_cfg.BarX = Left;
 		_cfg.BarY = Top;
 		_cfg.BarW = Width;
-		_cfg.BarH = _collapsedHeight;
+		if (!_isIslandCollapsed) _cfg.BarH = _collapsedHeight;
 		_cfg.Save();
 	}
 
 	private void BtnToggleHistory_Click(object sender, RoutedEventArgs e)
 	{
 		_isHistoryOpen = BtnToggleHistory.IsChecked == true;
+		if (_isHistoryOpen && _isIslandCollapsed) SetIslandCollapsed(false, animate: false);
 		HistoryDrawer.Visibility = _isHistoryOpen ? Visibility.Visible : Visibility.Collapsed;
+		BeginAnimation(Window.HeightProperty, null);
 		Height = _collapsedHeight + ExtraChromeHeight;
 		if (_isHistoryOpen)
 		{
+			if (_cfg.DisplayMode == "Netflix") HeaderChrome.Background = NetflixHoverBarBrush;
 			AnimateHeaderOpacity(1.0);
 			FeedScroll.ScrollToEnd();
 		}
 		else if (!_mouseInside && !_isReplyOpen)
 		{
-			AnimateHeaderOpacity(_cfg.DisplayMode == "Cinema" ? 0.0 : 0.24);
+			if (_cfg.DisplayMode == "Netflix") HeaderChrome.Background = TransparentBrush;
+			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Netflix" ? 0.0 : 0.24);
 		}
 	}
 
@@ -1701,6 +2014,36 @@ public partial class OverlayWindow : Window
 					ToggleClickThrough();
 					handled = true;
 					break;
+				case Win32Helper.HOTKEY_REPLY:
+					if (!IsVisible) Show();
+					if (_isLocked) ToggleClickThrough();
+					BtnReplyToggle.IsChecked = !_isReplyOpen;
+					BtnReplyToggle_Click(this, new RoutedEventArgs());
+					if (_isReplyOpen) Activate();
+					handled = true;
+					break;
+				case Win32Helper.HOTKEY_COPY:
+					CopyLatestTranslation();
+					handled = true;
+					break;
+				case Win32Helper.HOTKEY_SUMMARY:
+					if (!IsVisible) Show();
+					if (_isLocked) ToggleClickThrough();
+					if (!_isHistoryOpen) { BtnToggleHistory.IsChecked = true; BtnToggleHistory_Click(this, new RoutedEventArgs()); }
+					BtnSummarize_Click(this, new RoutedEventArgs());
+					handled = true;
+					break;
+				case Win32Helper.HOTKEY_SPEAK:
+					if (!string.IsNullOrWhiteSpace(_lastReplySpokenText))
+						_ = SpeakReplyTextAsync(_lastReplySpokenText, _lastReplySpokenLang);
+					else if (_history.Count > 0)
+					{
+						var last = _history[^1];
+						string txt = !string.IsNullOrWhiteSpace(last.TranslatedText) ? last.TranslatedText : last.OriginalText;
+						_ = SpeakReplyTextAsync(txt, _cfg.TargetIso);
+					}
+					handled = true;
+					break;
 			}
 		}
 		return IntPtr.Zero;
@@ -1752,11 +2095,16 @@ public partial class OverlayWindow : Window
 			Win32Helper.UnregisterHotKey(handle, Win32Helper.HOTKEY_HIDE);
 			Win32Helper.UnregisterHotKey(handle, Win32Helper.HOTKEY_PAUSE);
 			Win32Helper.UnregisterHotKey(handle, Win32Helper.HOTKEY_LOCK);
+			Win32Helper.UnregisterHotKey(handle, Win32Helper.HOTKEY_REPLY);
+			Win32Helper.UnregisterHotKey(handle, Win32Helper.HOTKEY_COPY);
+			Win32Helper.UnregisterHotKey(handle, Win32Helper.HOTKEY_SUMMARY);
+			Win32Helper.UnregisterHotKey(handle, Win32Helper.HOTKEY_SPEAK);
 			_hwndSource?.RemoveHook(WndProc);
 		}
 		catch
 		{
 		}
+		SpeechTtsService.Stop();
 		_wordCts?.Cancel();
 		_wordCts?.Dispose();
 		StopMicPipeline();

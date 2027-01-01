@@ -7,6 +7,8 @@ namespace CanliCeviri;
 
 public sealed class HistoryRow : INotifyPropertyChanged
 {
+	public const int YouSpeakerId = -2;
+
 	private static readonly Color[] SpeakerPalette = new Color[]
 	{
 		Color.FromRgb(56, 189, 248),  // S1: Ice Cyan
@@ -17,29 +19,35 @@ public sealed class HistoryRow : INotifyPropertyChanged
 		Color.FromRgb(45, 212, 191)   // S6: Bright Teal
 	};
 
-	private static readonly Color DefaultSpeakerColor = Color.FromRgb(226, 232, 240);
+	private static readonly Color YouSpeakerColor = Color.FromRgb(163, 230, 53); // Granola-inspired crisp lime for "You"
+	private static readonly Color DefaultSpeakerColor = Color.FromRgb(203, 213, 225);
 
 	private static readonly SolidColorBrush[] SpeakerBrushes = BuildBrushes(255);
-	private static readonly SolidColorBrush[] PillBgBrushes = BuildBrushes(30);
-	private static readonly SolidColorBrush[] PillBorderBrushes = BuildBrushes(92);
+	private static readonly SolidColorBrush[] PillBgBrushes = BuildBrushes(24);
+	private static readonly SolidColorBrush[] PillBorderBrushes = BuildBrushes(76);
+
+	private static readonly SolidColorBrush YouSpeakerBrush = Freeze(new SolidColorBrush(YouSpeakerColor));
+	private static readonly SolidColorBrush YouPillBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(26, 163, 230, 53)));
+	private static readonly SolidColorBrush YouPillBorderBrush = Freeze(new SolidColorBrush(Color.FromArgb(84, 163, 230, 53)));
 
 	private static readonly SolidColorBrush DefaultSpeakerBrush = Freeze(new SolidColorBrush(DefaultSpeakerColor));
-	private static readonly SolidColorBrush DefaultPillBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(28, 226, 232, 240)));
-	private static readonly SolidColorBrush DefaultPillBorderBrush = Freeze(new SolidColorBrush(Color.FromArgb(84, 226, 232, 240)));
+	private static readonly SolidColorBrush DefaultPillBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(20, 203, 213, 225)));
+	private static readonly SolidColorBrush DefaultPillBorderBrush = Freeze(new SolidColorBrush(Color.FromArgb(56, 203, 213, 225)));
 
-	private static readonly SolidColorBrush ActiveRowBg = Freeze(new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)));
-	private static readonly SolidColorBrush SettledRowBg = Freeze(new SolidColorBrush(Color.FromArgb(10, 255, 255, 255)));
-	private static readonly SolidColorBrush ActiveRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(48, 255, 255, 255)));
-	private static readonly SolidColorBrush SettledRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)));
-	private static readonly SolidColorBrush CinemaRowBg = Freeze(new SolidColorBrush(Color.FromArgb(130, 3, 4, 6)));
-	private static readonly SolidColorBrush CinemaRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)));
+	// Flat editorial surfaces — zero card soup!
+	private static readonly SolidColorBrush ActiveRowBg = Freeze(new SolidColorBrush(Color.FromArgb(16, 255, 255, 255)));
+	private static readonly SolidColorBrush SettledRowBg = Freeze(new SolidColorBrush(Color.FromArgb(0, 255, 255, 255)));
+	private static readonly SolidColorBrush ActiveRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)));
+	private static readonly SolidColorBrush SettledRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(12, 255, 255, 255)));
+	private static readonly SolidColorBrush CinemaRowBg = Freeze(new SolidColorBrush(Color.FromArgb(148, 8, 10, 14)));
+	private static readonly SolidColorBrush CinemaRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(0, 255, 255, 255)));
 	private static readonly SolidColorBrush ContrastRowBg = Freeze(new SolidColorBrush(Color.FromArgb(245, 0, 0, 0)));
-	private static readonly SolidColorBrush ContrastRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)));
+	private static readonly SolidColorBrush ContrastRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)));
 
-	private static readonly SolidColorBrush ActiveFinalText = Freeze(new SolidColorBrush(Colors.White));
-	private static readonly SolidColorBrush ActiveLiveText = Freeze(new SolidColorBrush(Color.FromRgb(236, 242, 250)));
-	private static readonly SolidColorBrush SettledText = Freeze(new SolidColorBrush(Color.FromRgb(226, 232, 240)));
-	private static readonly SolidColorBrush OrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(148, 163, 184)));
+	private static readonly SolidColorBrush ActiveFinalText = Freeze(new SolidColorBrush(Color.FromRgb(248, 250, 252)));
+	private static readonly SolidColorBrush ActiveLiveText = Freeze(new SolidColorBrush(Color.FromRgb(226, 232, 240)));
+	private static readonly SolidColorBrush SettledText = Freeze(new SolidColorBrush(Color.FromRgb(218, 224, 234)));
+	private static readonly SolidColorBrush OrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(138, 148, 166)));
 	private static readonly SolidColorBrush ContrastOrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(253, 224, 71)));
 
 	private static SolidColorBrush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
@@ -237,17 +245,17 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	public Visibility TopVis => _originalOnTop ? OrigVis : TrVis;
 	public Visibility BottomVis => _originalOnTop ? TrVis : OrigVis;
 
-	public SolidColorBrush SpeakerBrush => _speakerId >= 0
-		? SpeakerBrushes[_speakerId % SpeakerBrushes.Length]
-		: DefaultSpeakerBrush;
+	public SolidColorBrush SpeakerBrush => _speakerId == YouSpeakerId
+		? YouSpeakerBrush
+		: (_speakerId >= 0 ? SpeakerBrushes[_speakerId % SpeakerBrushes.Length] : DefaultSpeakerBrush);
 
-	public SolidColorBrush PillBgBrush => _speakerId >= 0
-		? PillBgBrushes[_speakerId % PillBgBrushes.Length]
-		: DefaultPillBgBrush;
+	public SolidColorBrush PillBgBrush => _speakerId == YouSpeakerId
+		? YouPillBgBrush
+		: (_speakerId >= 0 ? PillBgBrushes[_speakerId % PillBgBrushes.Length] : DefaultPillBgBrush);
 
-	public SolidColorBrush PillBorderBrush => _speakerId >= 0
-		? PillBorderBrushes[_speakerId % PillBorderBrushes.Length]
-		: DefaultPillBorderBrush;
+	public SolidColorBrush PillBorderBrush => _speakerId == YouSpeakerId
+		? YouPillBorderBrush
+		: (_speakerId >= 0 ? PillBorderBrushes[_speakerId % PillBorderBrushes.Length] : DefaultPillBorderBrush);
 
 	public SolidColorBrush RowBgBrush => _themePreset == "HighContrast"
 		? ContrastRowBg

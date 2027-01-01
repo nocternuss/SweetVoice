@@ -33,6 +33,7 @@ public sealed class AppSettings
 	public string DeepLKey { get; set; } = "";
 
 	public string AudioSourceId { get; set; } = "default";
+	public bool IncludeMic { get; set; }
 	public bool FocusVocals { get; set; }
 	public bool WhisperBoost { get; set; } = true;
 

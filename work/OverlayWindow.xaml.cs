@@ -22,6 +22,14 @@ public partial class OverlayWindow : Window
 	private readonly TranslatorService _translator = new TranslatorService();
 	private readonly AudioCapture _audio = new AudioCapture();
 	private readonly TranslationEngine _engine;
+	private AudioCapture? _micAudio;
+	private TranslationEngine? _micEngine;
+	private readonly Dictionary<(bool IsMic, int RawId), int> _unifiedUttMap = new();
+	private int _unifiedUttSeq;
+	private string _lastForeignLang = "en";
+	private string _lastWord = "", _lastWordTrans = "", _lastWordSrc = "", _lastWordContext = "";
+	private bool _isReplyOpen;
+	private System.Threading.CancellationTokenSource? _wordCts;
 
 	private readonly DispatcherTimer _uiTimer;
 	private readonly DispatcherTimer _topMostTimer;
@@ -86,9 +94,20 @@ public partial class OverlayWindow : Window
 			int session=_session;
 			Dispatcher.BeginInvoke(() => {
 				if (session != _session) return;
-				// If user paused mid-sentence, still allow the final translation for an already-displayed row to land!
-				if (_isPaused && (!upd.IsFinal || !_slots.ContainsKey(upd.UttId))) return;
-				HandleSubtitleUpdate(upd);
+				if (!string.IsNullOrWhiteSpace(upd.DetectedLang) && !upd.DetectedLang.Equals(_cfg.TargetIso, StringComparison.OrdinalIgnoreCase))
+				{
+					_lastForeignLang = upd.DetectedLang;
+					UpdateReplyDirectionLabel();
+				}
+				int mappedId = MapUnifiedUttId(isMic: false, upd.UttId);
+				SubtitleUpdate mapped = new SubtitleUpdate
+				{
+					UttId = mappedId, SpeakerId = upd.SpeakerId, DetectedLang = upd.DetectedLang,
+					OriginalText = upd.OriginalText, TranslatedText = upd.TranslatedText,
+					IsFinal = upd.IsFinal, LatencyMs = upd.LatencyMs
+				};
+				if (_isPaused && (!mapped.IsFinal || !_slots.ContainsKey(mapped.UttId))) return;
+				HandleSubtitleUpdate(mapped);
 			});
 		};
 		_engine.OnStatus += (string msg, bool isErr) =>
@@ -290,6 +309,7 @@ public partial class OverlayWindow : Window
 
 		BtnLangPill.ToolTip = Loc.Get("tip_lang_pill");
 		BtnAudioPill.ToolTip = Loc.Get("tip_audio_pill");
+		BtnReplyToggle.ToolTip = Loc.Get("tip_reply");
 		BtnDisplayMode.ToolTip = Loc.Get("tip_display_mode");
 		BtnToggleHistory.ToolTip = Loc.Get("tip_history");
 		BtnLock.ToolTip = Loc.Get("tip_lock");
@@ -297,6 +317,12 @@ public partial class OverlayWindow : Window
 		BtnMore.ToolTip = Loc.Get("tip_more");
 		BtnClose.ToolTip = Loc.Get("tip_exit");
 		TxtHistorySearchPlaceholder.Text = Loc.Get("history_search_hint");
+		BtnSummarize.Content = Loc.Get("btn_summarize");
+		TxtSummaryTitle.Text = Loc.Get("summary_title");
+		BtnCopySummary.Content = Loc.Get("btn_copy");
+		BtnWordSave.Content = Loc.Get("btn_save_word");
+		BtnWordCopy.Content = Loc.Get("btn_copy");
+		UpdateReplyDirectionLabel();
 		if (_pendingUpdate != null)
 		{
 			TxtUpdateMsg.Text = string.Format(Loc.Get("upd_available"), _pendingUpdate.TagName);
@@ -429,6 +455,24 @@ public partial class OverlayWindow : Window
 			};
 			cm.Items.Add(mi);
 		}
+		if (!_cfg.AudioSourceId.Equals("mic:default", StringComparison.OrdinalIgnoreCase))
+		{
+			cm.Items.Add(new Separator());
+			MenuItem dualMi = new MenuItem
+			{
+				Header = (_cfg.IncludeMic ? "●  " : "    ") + Loc.Get("chk_dual_mic"),
+				Foreground = _cfg.IncludeMic ? new SolidColorBrush(Color.FromRgb(163, 230, 53)) : Brushes.White,
+				Background = new SolidColorBrush(Color.FromRgb(14, 17, 23))
+			};
+			dualMi.Click += (_, _) =>
+			{
+				_cfg.IncludeMic = !_cfg.IncludeMic;
+				_cfg.Save();
+				ApplyVisualSettings();
+				StartPipeline();
+			};
+			cm.Items.Add(dualMi);
+		}
 		cm.PlacementTarget = BtnAudioPill;
 		cm.Placement = PlacementMode.Bottom;
 		cm.IsOpen = true;
@@ -504,17 +548,105 @@ public partial class OverlayWindow : Window
 
 	private string SourceShortLabel()
 	{
-		if (_cfg.AudioSourceId.Equals("mic:default", StringComparison.OrdinalIgnoreCase)) return Loc.Get("src_mic");
-		if (_cfg.AudioSourceId.StartsWith("proc:", StringComparison.OrdinalIgnoreCase))
+		string baseLabel;
+		if (_cfg.AudioSourceId.Equals("mic:default", StringComparison.OrdinalIgnoreCase)) baseLabel = Loc.Get("src_mic");
+		else if (_cfg.AudioSourceId.StartsWith("proc:", StringComparison.OrdinalIgnoreCase))
 		{
 			string proc = _cfg.AudioSourceId.Substring("proc:".Length);
-			if (proc.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase)) return "Roblox";
-			if (proc.Equals("discord_media", StringComparison.OrdinalIgnoreCase)) return "Discord Voice";
-			return proc;
+			if (proc.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase)) baseLabel = "Roblox";
+			else if (proc.Equals("discord_media", StringComparison.OrdinalIgnoreCase)) baseLabel = "Discord Voice";
+			else baseLabel = proc;
 		}
-		if (_cfg.AudioSourceId=="primary" || _audio.RouteState=="fallback") return Loc.Get("primary");
-		if (_cfg.AudioSourceId.StartsWith("device:")) return _audio.DeviceName ?? Loc.Get("src_system");
-		return Loc.Get("src_system");
+		else if (_cfg.AudioSourceId=="primary" || _audio.RouteState=="fallback") baseLabel = Loc.Get("primary");
+		else if (_cfg.AudioSourceId.StartsWith("device:")) baseLabel = _audio.DeviceName ?? Loc.Get("src_system");
+		else baseLabel = Loc.Get("src_system");
+
+		if (_cfg.IncludeMic && !_cfg.AudioSourceId.Equals("mic:default", StringComparison.OrdinalIgnoreCase))
+			return baseLabel + " " + Loc.Get("src_dual_tag");
+		return baseLabel;
+	}
+
+	private int MapUnifiedUttId(bool isMic, int rawId)
+	{
+		var key = (isMic, rawId);
+		if (_unifiedUttMap.TryGetValue(key, out int existing)) return existing;
+		int id = ++_unifiedUttSeq;
+		_unifiedUttMap[key] = id;
+		if (_unifiedUttMap.Count > 500)
+		{
+			foreach (var old in _unifiedUttMap.OrderBy(kv => kv.Value).Take(200).ToList())
+				_unifiedUttMap.Remove(old.Key);
+		}
+		return id;
+	}
+
+	private void StopMicPipeline()
+	{
+		try { _micEngine?.Stop(); } catch { }
+		try { _micEngine?.Dispose(); } catch { }
+		_micEngine = null;
+		try { _micAudio?.Dispose(); } catch { }
+		_micAudio = null;
+	}
+
+	private void StartMicPipeline(int session)
+	{
+		StopMicPipeline();
+		if (!_cfg.IncludeMic || _cfg.AudioSourceId.Equals("mic:default", StringComparison.OrdinalIgnoreCase)) return;
+		try
+		{
+			var micAudio = new AudioCapture { FocusVocals = false, WhisperBoost = _cfg.WhisperBoost };
+			var micEngine = new TranslationEngine(_translator);
+			string replyTarget = _cfg.SourceIso is "auto" or "" ? _lastForeignLang : _cfg.SourceIso;
+			if (replyTarget.Equals(_cfg.TargetIso, StringComparison.OrdinalIgnoreCase))
+				replyTarget = _cfg.TargetIso == "en" ? "tr" : "en";
+			var micCfg = new AppSettings
+			{
+				UiLanguage = _cfg.UiLanguage,
+				SourceIso = _cfg.TargetIso,
+				TargetIso = replyTarget,
+				CustomNames = _cfg.CustomNames,
+				EngineName = _cfg.EngineName,
+				DeepgramKeyOrUrl = _cfg.DeepgramKeyOrUrl,
+				SonioxKey = _cfg.SonioxKey,
+				GroqKey = _cfg.GroqKey,
+				GeminiKey = _cfg.GeminiKey,
+				DeepLKey = _cfg.DeepLKey,
+				AudioSourceId = "mic:default",
+				WhisperBoost = _cfg.WhisperBoost,
+				NaturalColloquial = _cfg.NaturalColloquial,
+				UseSmallWhisperModel = _cfg.UseSmallWhisperModel
+			};
+			micAudio.OnAudioChunk += (native, sr, pcm16k, rms) => micEngine.PushAudio(native, sr, pcm16k, rms);
+			micEngine.OnSubtitle += upd =>
+			{
+				Dispatcher.BeginInvoke(() =>
+				{
+					if (session != _session) return;
+					int mappedId = MapUnifiedUttId(isMic: true, upd.UttId);
+					SubtitleUpdate youUpd = new SubtitleUpdate
+					{
+						UttId = mappedId,
+						SpeakerId = HistoryRow.YouSpeakerId,
+						DetectedLang = string.IsNullOrWhiteSpace(upd.DetectedLang) ? _cfg.TargetIso : upd.DetectedLang,
+						OriginalText = upd.OriginalText,
+						TranslatedText = upd.TranslatedText,
+						IsFinal = upd.IsFinal,
+						LatencyMs = upd.LatencyMs
+					};
+					if (_isPaused && (!youUpd.IsFinal || !_slots.ContainsKey(youUpd.UttId))) return;
+					HandleSubtitleUpdate(youUpd);
+				});
+			};
+			int sr = micAudio.Start("mic:default");
+			micEngine.Start(micCfg, sr, _isPaused);
+			_micAudio = micAudio;
+			_micEngine = micEngine;
+		}
+		catch
+		{
+			StopMicPipeline();
+		}
 	}
 
 	private string EngineShortLabel()
@@ -535,6 +667,8 @@ public partial class OverlayWindow : Window
 		{
 			// Detach the old destination before the first frame of the new source.
 			_engine.Stop();
+			StopMicPipeline();
+			_unifiedUttMap.Clear();
 			_session++;
 			_signalStart=_recognized=0;
 			_audio.FocusVocals=_cfg.FocusVocals;
@@ -542,6 +676,7 @@ public partial class OverlayWindow : Window
 			int sampleRate = _audio.Start(_cfg.AudioSourceId);
 			if (SpeechCheck.ConfigurationIssue(_cfg) is string issue) { SetStatus(issue,true); return; }
 			_engine.Start(_cfg, sampleRate,_isPaused);
+			StartMicPipeline(_session);
 			SetStatus(EngineShortLabel() + " · " + SourceShortLabel(), isErr: false);
 		}
 		catch (Exception ex)
@@ -667,7 +802,7 @@ public partial class OverlayWindow : Window
 		bool staleTranslation = !bundled && !upd.IsFinal && upd.TranslatedText.Length > 0 &&
 			slot.OriginalText.Length > 0 && slot.OriginalText != upd.OriginalText;
 		if (staleTranslation && !TranslationEngine.CanExtend(upd.OriginalText,slot.OriginalText)) return;
-		if (upd.SpeakerId >= 0) slot.SpeakerId = upd.SpeakerId;
+		if (upd.SpeakerId >= 0 || upd.SpeakerId == HistoryRow.YouSpeakerId) slot.SpeakerId = upd.SpeakerId;
 		if (!string.IsNullOrWhiteSpace(upd.MetaTag) &&
 		    !upd.MetaTag.Equals("LIVE", StringComparison.OrdinalIgnoreCase) &&
 		    !upd.MetaTag.Equals(Loc.Get("tag_live"), StringComparison.OrdinalIgnoreCase))
@@ -781,6 +916,11 @@ public partial class OverlayWindow : Window
 
 	private string FormatMetaTag(int speakerId, string rawMeta)
 	{
+		if (speakerId == HistoryRow.YouSpeakerId)
+		{
+			int dot = rawMeta.IndexOf('·');
+			return dot >= 0 ? $"{Loc.Get("speaker_you")} {rawMeta[dot..]}" : Loc.Get("speaker_you");
+		}
 		if (speakerId >= 0 && _speakerNames.TryGetValue(speakerId, out string? custom) && !string.IsNullOrWhiteSpace(custom))
 		{
 			int dot = rawMeta.IndexOf('·');
@@ -892,11 +1032,217 @@ public partial class OverlayWindow : Window
 		}
 	}
 
-	private void SubtitleRow_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+	private void SubtitleLine_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
 	{
-		if (_isLocked || sender is not FrameworkElement fe || fe.DataContext is not HistoryRow row) return;
+		if (_isLocked || sender is not TextBlock tb || tb.DataContext is not HistoryRow row) return;
+		e.Handled = true;
+		bool isOriginalLine = (tb.Tag as string == "Top" && row.OriginalOnTop) || (tb.Tag as string == "Bottom" && !row.OriginalOnTop);
+		if (isOriginalLine)
+		{
+			string? word = ExtractWordAtPoint(tb, e.GetPosition(tb));
+			if (!string.IsNullOrWhiteSpace(word) && word.Length >= 2)
+			{
+				OpenWordDictionary(word, row);
+				return;
+			}
+		}
 		string copy = !string.IsNullOrWhiteSpace(row.TranslatedText) ? row.TranslatedText : row.OriginalText;
 		CopyTextWithToast(copy);
+	}
+
+	private static string? ExtractWordAtPoint(TextBlock tb, Point pt)
+	{
+		try
+		{
+			string text = tb.Text ?? "";
+			if (text.Length == 0) return null;
+			var ptr = tb.GetPositionFromPoint(pt, snapToText: true);
+			if (ptr == null) return null;
+			string before = ptr.GetTextInRun(System.Windows.Documents.LogicalDirection.Backward);
+			int idx = Math.Clamp(before.Length, 0, Math.Max(0, text.Length - 1));
+			if (!char.IsLetter(text[idx]) && idx > 0 && char.IsLetter(text[idx - 1])) idx--;
+			if (!char.IsLetter(text[idx])) return null;
+			int start = idx, end = idx;
+			while (start > 0 && (char.IsLetter(text[start - 1]) || text[start - 1] is '\'' or '’' or '-')) start--;
+			while (end < text.Length - 1 && (char.IsLetter(text[end + 1]) || text[end + 1] is '\'' or '’' or '-')) end++;
+			return text.Substring(start, end - start + 1).Trim('\'', '’', '-');
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
+	private async void OpenWordDictionary(string word, HistoryRow row)
+	{
+		_wordCts?.Cancel();
+		_wordCts?.Dispose();
+		_wordCts = new System.Threading.CancellationTokenSource(4000);
+		var ct = _wordCts.Token;
+
+		string srcLang = "auto";
+		int dot = row.MetaTag.IndexOf('·');
+		if (dot >= 0)
+		{
+			string code = row.MetaTag[(dot + 1)..].Trim().ToLowerInvariant();
+			if (code.Length == 2) srcLang = code;
+		}
+		_lastWord = word;
+		_lastWordSrc = srcLang;
+		_lastWordContext = row.OriginalText;
+		_lastWordTrans = "";
+
+		TxtWordOrig.Text = word;
+		TxtWordLang.Text = $"{LangOption.ShortFor(srcLang)} → {LangOption.ShortFor(_cfg.TargetIso)}";
+		TxtWordTrans.Text = Loc.Get("word_looking_up");
+		BtnWordSave.Content = Loc.Get("btn_save_word");
+		BtnWordSave.IsEnabled = false;
+		WordPopup.IsOpen = true;
+
+		try
+		{
+			var res = await _translator.TranslateAsync(word, srcLang, _cfg.TargetIso, isFinal: true, ct, srcLang);
+			if (ct.IsCancellationRequested) return;
+			_lastWordTrans = res.Success ? res.TranslatedText : Loc.Get("mt_error");
+			TxtWordTrans.Text = _lastWordTrans;
+			BtnWordSave.IsEnabled = res.Success && _lastWordTrans.Length > 0;
+		}
+		catch
+		{
+			if (!ct.IsCancellationRequested) TxtWordTrans.Text = Loc.Get("mt_error");
+		}
+	}
+
+	private void BtnWordSave_Click(object sender, RoutedEventArgs e)
+	{
+		if (VocabService.AddOrUpdate(_lastWord, _lastWordTrans, _lastWordSrc, _cfg.TargetIso, _lastWordContext))
+		{
+			BtnWordSave.Content = Loc.Get("word_saved");
+			BtnWordSave.IsEnabled = false;
+		}
+	}
+
+	private void BtnWordCopy_Click(object sender, RoutedEventArgs e)
+	{
+		if (!string.IsNullOrWhiteSpace(_lastWordTrans)) CopyTextWithToast($"{_lastWord} — {_lastWordTrans}");
+		WordPopup.IsOpen = false;
+	}
+
+	// Quick-Reply Translator (Two-Way Chat)
+	private string ResolveReplyTargetIso()
+	{
+		string s = (_cfg.SourceIso ?? "auto").Trim().ToLowerInvariant();
+		if (s is not ("auto" or "") && !s.Equals(_cfg.TargetIso, StringComparison.OrdinalIgnoreCase)) return s;
+		if (!string.IsNullOrWhiteSpace(_lastForeignLang) && !_lastForeignLang.Equals(_cfg.TargetIso, StringComparison.OrdinalIgnoreCase))
+			return _lastForeignLang;
+		return _cfg.TargetIso == "en" ? "fr" : "en";
+	}
+
+	private void UpdateReplyDirectionLabel()
+	{
+		if (TxtReplyDir == null) return;
+		string tgt = ResolveReplyTargetIso();
+		TxtReplyDir.Text = $"{LangOption.ShortFor(_cfg.TargetIso)} → {LangOption.ShortFor(tgt)}";
+		TxtReplyPlaceholder.Text = string.Format(Loc.Get("reply_placeholder"), Loc.LangName(_cfg.TargetIso));
+	}
+
+	private void BtnReplyToggle_Click(object sender, RoutedEventArgs e)
+	{
+		_isReplyOpen = BtnReplyToggle.IsChecked == true;
+		ReplyBar.Visibility = _isReplyOpen ? Visibility.Visible : Visibility.Collapsed;
+		UpdateReplyDirectionLabel();
+		if (_isReplyOpen)
+		{
+			AnimateHeaderOpacity(1.0);
+			TxtReplyInput.Focus();
+		}
+	}
+
+	private void TxtReplyInput_TextChanged(object sender, TextChangedEventArgs e)
+	{
+		TxtReplyPlaceholder.Visibility = string.IsNullOrEmpty(TxtReplyInput.Text) ? Visibility.Visible : Visibility.Collapsed;
+	}
+
+	private void TxtReplyInput_KeyDown(object sender, KeyEventArgs e)
+	{
+		if (e.Key == Key.Enter) { e.Handled = true; TranslateQuickReplyAsync(); }
+		else if (e.Key == Key.Escape) { BtnReplyToggle.IsChecked = false; BtnReplyToggle_Click(sender, e); }
+	}
+
+	private void BtnReplySend_Click(object sender, RoutedEventArgs e) => TranslateQuickReplyAsync();
+
+	private async void TranslateQuickReplyAsync()
+	{
+		string input = (TxtReplyInput.Text ?? "").Trim();
+		if (input.Length == 0) return;
+		string tgt = ResolveReplyTargetIso();
+		BtnReplySend.IsEnabled = false;
+		try
+		{
+			using var cts = new System.Threading.CancellationTokenSource(4500);
+			var res = await _translator.TranslateAsync(input, _cfg.TargetIso, tgt, isFinal: true, cts.Token, _cfg.TargetIso);
+			if (res.Success && !string.IsNullOrWhiteSpace(res.TranslatedText))
+			{
+				TxtReplyOutput.Text = res.TranslatedText;
+				TxtReplyOutput.Visibility = Visibility.Visible;
+				CopyTextWithToast(res.TranslatedText);
+				TxtReplyInput.Clear();
+			}
+			else
+			{
+				TxtReplyOutput.Text = Loc.Get("mt_error");
+				TxtReplyOutput.Visibility = Visibility.Visible;
+			}
+		}
+		catch
+		{
+			TxtReplyOutput.Text = Loc.Get("mt_error");
+			TxtReplyOutput.Visibility = Visibility.Visible;
+		}
+		finally
+		{
+			BtnReplySend.IsEnabled = true;
+			TxtReplyInput.Focus();
+		}
+	}
+
+	// Granola-Style AI Meeting Brief / Summary
+	private async void BtnSummarize_Click(object sender, RoutedEventArgs e)
+	{
+		if (_history.Count == 0)
+		{
+			TxtSummaryBody.Text = Loc.Get("summary_empty");
+			SummaryPanel.Visibility = Visibility.Visible;
+			return;
+		}
+		BtnSummarize.IsEnabled = false;
+		TxtSummaryBody.Text = Loc.Get("summary_loading");
+		SummaryPanel.Visibility = Visibility.Visible;
+		try
+		{
+			using var cts = new System.Threading.CancellationTokenSource(14000);
+			var (summary, _) = await SummaryService.SummarizeAsync(_history.ToList(), _cfg, cts.Token);
+			TxtSummaryBody.Text = summary;
+		}
+		catch
+		{
+			TxtSummaryBody.Text = SummaryService.BuildLocalBrief(_history.ToList(), _cfg.UiLanguage);
+		}
+		finally
+		{
+			BtnSummarize.IsEnabled = true;
+		}
+	}
+
+	private void BtnCopySummary_Click(object sender, RoutedEventArgs e)
+	{
+		if (!string.IsNullOrWhiteSpace(TxtSummaryBody.Text))
+			CopyTextWithToast(TxtSummaryBody.Text);
+	}
+
+	private void BtnCloseSummary_Click(object sender, RoutedEventArgs e)
+	{
+		SummaryPanel.Visibility = Visibility.Collapsed;
 	}
 
 	private void SubtitleRow_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
@@ -938,7 +1284,7 @@ public partial class OverlayWindow : Window
 	private void Window_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
 	{
 		_mouseInside = false;
-		if (!_isHistoryOpen && !_isPaused && !_hasError && !_isLocked)
+		if (!_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError && !_isLocked)
 		{
 			AnimateHeaderOpacity(_cfg.DisplayMode == "Cinema" ? 0.0 : 0.24);
 		}
@@ -1068,6 +1414,7 @@ public partial class OverlayWindow : Window
 	{
 		_isPaused = !_isPaused;
 		_engine.IsPaused = _isPaused;
+		if (_micEngine != null) _micEngine.IsPaused = _isPaused;
 		BtnPause.IsChecked = _isPaused;
 		PauseIcon.Data = Geometry.Parse(_isPaused ? "M4,2.5 L11.5,7 L4,11.5 Z" : "M4.5,3 L4.5,11 M9.5,3 L9.5,11");
 		SetStatus(_hasError ? _lastError : _baseStatusText, _hasError);
@@ -1108,6 +1455,7 @@ public partial class OverlayWindow : Window
 					_cfg.GroqKey != dlg.ResultSettings.GroqKey ||
 					_cfg.DeepLKey != dlg.ResultSettings.DeepLKey ||
 					_cfg.AudioSourceId != dlg.ResultSettings.AudioSourceId ||
+					_cfg.IncludeMic != dlg.ResultSettings.IncludeMic ||
 					_cfg.FocusVocals != dlg.ResultSettings.FocusVocals ||
 					_cfg.WhisperBoost != dlg.ResultSettings.WhisperBoost ||
 					_cfg.NaturalColloquial != dlg.ResultSettings.NaturalColloquial ||
@@ -1294,6 +1642,9 @@ public partial class OverlayWindow : Window
 		catch
 		{
 		}
+		_wordCts?.Cancel();
+		_wordCts?.Dispose();
+		StopMicPipeline();
 		_audio.Dispose();
 		_engine.Dispose();
 		_translator.Dispose();

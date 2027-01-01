@@ -101,6 +101,11 @@ partial class Checks {
     Check(fakeRel!=null && UpdateService.IsNewerVersion(fakeRel.LatestVersion,new Version(4,0,0)) && fakeRel.AssetUrl!.EndsWith("CanliCeviri.exe"),"update service parse");
     Check(!UpdateService.IsNewerVersion(new Version(4,0,0),new Version(4,0,0)),"update service same version");
     Check(new AppSettings().ResolveEffectiveEngine()=="FreeBuiltIn","zero-api default Whisper");
+    // v5.0 VocabService + SummaryService + Dual-Channel You speaker tests
+    var sampleRows=new[]{new HistoryRow{UttId=1,SpeakerId=0,TimeStr="15:00:01",MetaTag="S1 · FR",OriginalText="On passe par la gauche ?",TranslatedText="Soldan mı gidelim?"},new HistoryRow{UttId=2,SpeakerId=HistoryRow.YouSpeakerId,TimeStr="15:00:04",MetaTag="You · TR",OriginalText="Evet, geliyorum.",TranslatedText="Yes, I'm coming."}};
+    Check(SummaryService.BuildLocalBrief(sampleRows,"en").Contains("2 lines") && SummaryService.BuildLocalBrief(sampleRows,"en").Contains("Soldan mı gidelim?"),"local brief builder");
+    Check(VocabService.BuildAnkiCsv(new[]{new VocabEntry("chelou","weird","fr","en","C'est chelou",DateTime.UtcNow)}).Contains("\"chelou\",\"weird\""),"anki csv export");
+    Check(sampleRows[1].SpeakerBrush!=sampleRows[0].SpeakerBrush,"you speaker distinct color");
 
     // Speaker overlap / interruption test: Speaker 1 jumps in mid-draft over Speaker 0 at lower confidence!
     var ovRows=new List<(int id,int spk,string lang,string text,bool final)>();
@@ -278,10 +283,12 @@ partial class Checks {
     foreach(var lang in new[]{"en","tr","fr"}){
       cfg.UiLanguage=lang; Loc.Current=lang;
       var settings=new SettingsWindow(cfg,true);
-      Check(settings.Title.Contains("4.0") && settings.BtnProbe.Content.ToString().Length>0,"visible version "+lang);
-      Render(settings,"Settings-"+lang,settings.Width,850);
+      Check(settings.Title.Contains("5.0") && settings.BtnProbe.Content.ToString().Length>0,"visible version "+lang);
+      Render(settings,"Settings-"+lang,settings.Width,settings.Height);
+      settings.SelectTab(2);
       settings.ApiDrawer.Visibility=Visibility.Visible;
-      Render(settings,"Expanded-"+lang,settings.Width,760);
+      Render(settings,"Expanded-"+lang,settings.Width,settings.Height);
+      if(lang=="en"){settings.SelectTab(1); Render(settings,"Appearance-en",settings.Width,settings.Height);}
     }
     cfg.UiLanguage="tr";
     Loc.Current="tr";
@@ -329,9 +336,9 @@ partial class Checks {
       typeof(OverlayWindow).GetMethod("HandleSubtitleUpdate",flags)!.Invoke(wEn,new object[]{new SubtitleUpdate{UttId=id,SpeakerId=speaker,DetectedLang=lang,OriginalText=orig,TranslatedText=tr,IsFinal=final}});
     }
     SendEn(1,0,"fr","Attends, je suis juste derrière toi.","Wait, I'm right behind you.",true);
-    SendEn(2,1,"tr","Köprünün yanında iki kişi var.","There are two people by the bridge.",true);
+    SendEn(2,HistoryRow.YouSpeakerId,"tr","Tamam, iki dakikaya oradayım.","Okay, I'll be there in two minutes.",true);
     SendEn(3,0,"fr","On passe par la gauche ?","Should we go left?",false);
-    Render(wEn,"Feed-en",680,248);
+    Render(wEn,"Feed-en",680,296);
     Loc.Current="tr";
     var history=(System.Collections.Generic.IList<HistoryRow>)((System.ComponentModel.ICollectionView)w.FeedList.ItemsSource).SourceCollection;
     Send(4,1,"en","I can stay.","Kalabilirim.",false);

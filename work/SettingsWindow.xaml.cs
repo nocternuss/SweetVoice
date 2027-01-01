@@ -119,6 +119,7 @@ public partial class SettingsWindow : Window
 			GroqKey = current.GroqKey,
 			DeepLKey = current.DeepLKey,
 			AudioSourceId = current.AudioSourceId,
+			IncludeMic = current.IncludeMic,
 			FocusVocals = current.FocusVocals,
 			WhisperBoost = current.WhisperBoost,
 			ShowOriginal = current.ShowOriginal,
@@ -153,9 +154,13 @@ public partial class SettingsWindow : Window
 			case "HighContrast": RbThemeContrast.IsChecked = true; break;
 			default: RbThemeCarbon.IsChecked = true; break;
 		}
+		if (ResultSettings.DisplayMode == "Cinema") RbModeCinema.IsChecked = true;
+		else RbModeFeed.IsChecked = true;
+		ChkDualMic.IsChecked = ResultSettings.IncludeMic;
 		ChkTrOnTop.IsChecked = !ResultSettings.OriginalOnTop;
 		ChkUseSmall.IsChecked = ResultSettings.UseSmallWhisperModel;
 		RefreshSmallModelUi();
+		RefreshVocabList();
 
 		BindLanguageCombos(ResultSettings.SourceIso, ResultSettings.TargetIso);
 		BindEngineModeCombo(ResultSettings.EngineName);
@@ -177,6 +182,7 @@ public partial class SettingsWindow : Window
 		_initializing = false;
 		ApplyLocalization();
 		RefreshEngineSummary();
+		UpdateAppearancePreview();
 		_previewTimer.Tick+=(_,_)=>UpdateMeter();
 		Loaded+=(_,_)=>{
 			PreviewSelected();
@@ -240,12 +246,24 @@ public partial class SettingsWindow : Window
 
 	private void ApplyLocalization()
 	{
-		Title = Loc.Get("win_settings_title");
-		TxtHeaderTitle.Text = Loc.Get("header_title")+"  ·  4.0";
-		Title+=" 4.0";
+		Title = Loc.Get("win_settings_title") + " 5.0";
+		TxtHeaderTitle.Text = Loc.Get("header_title");
+		TxtHeaderSub.Text = Loc.Current == "tr" ? "v5.0 · Yerel AI" : Loc.Current == "fr" ? "v5.0 · IA locale" : "v5.0 · Local AI";
+		TxtNavAudio.Text = Loc.Get("nav_audio");
+		TxtNavAppearance.Text = Loc.Get("nav_appearance");
+		TxtNavEngines.Text = Loc.Get("nav_engines");
+		TxtNavVocab.Text = Loc.Get("nav_vocab");
+		UpdatePageTitle();
+		LblDualMic.Text = Loc.Get("chk_dual_mic");
+		DualMicRow.ToolTip = Loc.Get("dual_mic_tip");
+		LblPreview.Text = Loc.Get("lbl_preview");
+		LblDisplayMode.Text = Loc.Get("lbl_display_mode");
+		RbModeFeed.Content = Loc.Get("mode_feed").Replace(" Mode", "").Replace(" Modu", "").Replace("Mode ", "");
+		RbModeCinema.Content = Loc.Get("mode_cinema").Replace(" Mode", "").Replace(" Modu", "").Replace("Mode ", "");
+		BtnExportAnki.Content = Loc.Get("btn_export_anki");
+		TxtVocabEmpty.Text = Loc.Get("vocab_empty");
 		BtnProbe.Content=Loc.Get("probe_button");
 		ProbeNote.Text=Loc.Get("probe_note");
-		TxtHeaderSub.Text = Loc.Get("header_sub");
 		TxtUniversalEnNote.Text = Loc.Get("universal_en_note");
 		LblCustomNames.Text = Loc.Get("lbl_custom_names");
 		TxtCustomNames.ToolTip = Loc.Get("custom_names_tip");
@@ -330,12 +348,15 @@ public partial class SettingsWindow : Window
 		};
 
 		TxtEngineActiveDetail.Text = $"{Loc.Get("engine_active_prefix")} {niceEngine}";
+		TxtFooterEngine.Text = niceEngine;
 		var issue=SpeechCheck.ConfigurationIssue(preview);
 		ProbeNote.Text=issue ?? Loc.Get("probe_note");
 		ProbeNote.Foreground=issue==null ? Brushes.LightSteelBlue : Brushes.Orange;
-		EngineStatusDot.Fill = new SolidColorBrush(issue != null
+		var dotBrush = new SolidColorBrush(issue != null
 			? Color.FromRgb(251, 191, 36)
 			: Color.FromRgb(52, 211, 153));
+		EngineStatusDot.Fill = dotBrush;
+		FooterEngineDot.Fill = dotBrush;
 	}
 
 	private void UiLang_Changed(object sender, RoutedEventArgs e)
@@ -432,6 +453,124 @@ public partial class SettingsWindow : Window
 		{
 			TxtOpacityVal.Text = $"{(int)Math.Round(SldOpacity.Value)}%";
 			TxtFontVal.Text = $"{(int)Math.Round(SldFont.Value)} px";
+			UpdateAppearancePreview();
+		}
+	}
+
+	private void NavTab_Changed(object sender, RoutedEventArgs e)
+	{
+		if (_initializing || PanelAudio == null) return;
+		PanelAudio.Visibility = NavAudio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+		PanelAppearance.Visibility = NavAppearance.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+		PanelEngines.Visibility = NavEngines.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+		PanelVocab.Visibility = NavVocab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+		if (NavVocab.IsChecked == true) RefreshVocabList();
+		if (NavAppearance.IsChecked == true) UpdateAppearancePreview();
+		UpdatePageTitle();
+	}
+
+	internal void SelectTab(int index)
+	{
+		switch (index)
+		{
+			case 1: NavAppearance.IsChecked = true; break;
+			case 2: NavEngines.IsChecked = true; break;
+			case 3: NavVocab.IsChecked = true; break;
+			default: NavAudio.IsChecked = true; break;
+		}
+	}
+
+	private void UpdatePageTitle()
+	{
+		if (TxtPageTitle == null) return;
+		if (NavAppearance.IsChecked == true) TxtPageTitle.Text = Loc.Get("nav_appearance");
+		else if (NavEngines.IsChecked == true) TxtPageTitle.Text = Loc.Get("nav_engines");
+		else if (NavVocab.IsChecked == true) TxtPageTitle.Text = Loc.Get("nav_vocab");
+		else TxtPageTitle.Text = Loc.Get("nav_audio");
+	}
+
+	private void AppearancePreview_Changed(object sender, RoutedEventArgs e)
+	{
+		if (!_initializing) UpdateAppearancePreview();
+	}
+
+	private void UpdateAppearancePreview()
+	{
+		if (PreviewSurface == null) return;
+		string theme = CurrentThemePreset;
+		int op = (int)Math.Round(SldOpacity.Value);
+		int fs = (int)Math.Round(SldFont.Value);
+		bool showOrig = ChkShowOriginal.IsChecked == true;
+		bool trTop = ChkTrOnTop.IsChecked == true;
+		if (theme == "HighContrast")
+		{
+			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(250, 0, 0, 0));
+			PreviewSurface.BorderBrush = Brushes.White;
+		}
+		else if (theme == "CinemaGlass")
+		{
+			byte a = (byte)Math.Clamp((int)(op * 1.45), 60, 175);
+			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(a, 5, 7, 11));
+			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(30, 255, 255, 255));
+		}
+		else
+		{
+			byte a = (byte)Math.Clamp((int)(op * 2.55), 85, 250);
+			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(a, 11, 13, 18));
+			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255));
+		}
+		string orig = "Attends, je suis juste derrière toi.";
+		string tr = Loc.Current == "tr" ? "Bekle, hemen arkandayım." : "Wait, I'm right behind you.";
+		Brush origBr = theme == "HighContrast" ? new SolidColorBrush(Color.FromRgb(253, 224, 71)) : new SolidColorBrush(Color.FromRgb(139, 148, 166));
+		double origFs = Math.Max(11.0, fs - 3.5);
+		if (trTop)
+		{
+			PreviewLine1.Text = tr; PreviewLine1.Foreground = Brushes.White; PreviewLine1.FontSize = fs; PreviewLine1.FontWeight = FontWeights.SemiBold; PreviewLine1.Visibility = Visibility.Visible;
+			PreviewLine2.Text = orig; PreviewLine2.Foreground = origBr; PreviewLine2.FontSize = origFs; PreviewLine2.FontWeight = FontWeights.Normal; PreviewLine2.Visibility = showOrig ? Visibility.Visible : Visibility.Collapsed;
+		}
+		else
+		{
+			PreviewLine1.Text = orig; PreviewLine1.Foreground = origBr; PreviewLine1.FontSize = origFs; PreviewLine1.FontWeight = FontWeights.Normal; PreviewLine1.Visibility = showOrig ? Visibility.Visible : Visibility.Collapsed;
+			PreviewLine2.Text = tr; PreviewLine2.Foreground = Brushes.White; PreviewLine2.FontSize = fs; PreviewLine2.FontWeight = FontWeights.SemiBold; PreviewLine2.Visibility = Visibility.Visible;
+		}
+	}
+
+	private void RefreshVocabList()
+	{
+		if (VocabList == null) return;
+		var items = VocabService.LoadAll();
+		VocabList.ItemsSource = items;
+		TxtVocabEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+		TxtVocabCount.Text = $"{items.Count}";
+	}
+
+	private void BtnDeleteVocab_Click(object sender, RoutedEventArgs e)
+	{
+		if (sender is FrameworkElement fe && fe.DataContext is VocabEntry entry)
+		{
+			VocabService.Remove(entry);
+			RefreshVocabList();
+		}
+	}
+
+	private void BtnExportAnki_Click(object sender, RoutedEventArgs e)
+	{
+		var items = VocabService.LoadAll();
+		if (items.Count == 0) return;
+		try
+		{
+			Microsoft.Win32.SaveFileDialog sfd = new()
+			{
+				Filter = "CSV File (*.csv)|*.csv",
+				FileName = $"CanliCeviri_Vocab_{DateTime.Now:yyyyMMdd}.csv"
+			};
+			if (sfd.ShowDialog() == true)
+			{
+				System.IO.File.WriteAllText(sfd.FileName, VocabService.BuildAnkiCsv(items), System.Text.Encoding.UTF8);
+			}
+		}
+		catch
+		{
 		}
 	}
 
@@ -504,11 +643,12 @@ public partial class SettingsWindow : Window
 			TargetIso = (CmbTarget.SelectedItem as LangOption)?.Iso ?? "tr",
 			CustomNames = (TxtCustomNames.Text ?? "").Trim(),
 			ThemePreset = CurrentThemePreset,
-			DisplayMode = ResultSettings.DisplayMode,
+			DisplayMode = RbModeCinema.IsChecked == true ? "Cinema" : "Feed",
 			OriginalOnTop = ChkTrOnTop.IsChecked != true,
 			UseSmallWhisperModel = ChkUseSmall.IsChecked == true,
 			AutoCheckUpdates = ResultSettings.AutoCheckUpdates,
 			AudioSourceId = (CmbAudio.SelectedItem as AudioSourceOption)?.Id ?? "default",
+			IncludeMic = ChkDualMic.IsChecked == true,
 			EngineName = SelectedEngineModeId,
 			DeepgramKeyOrUrl = PwdDg.Text.Trim(),
 			GroqKey = PwdGroq.Text.Trim(),

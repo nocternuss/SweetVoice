@@ -74,9 +74,6 @@
         '%(FilesToBundle.Filename)' == 'clretwrc' OR
         '%(FilesToBundle.Filename)' == 'msquic' OR
         '%(FilesToBundle.Filename)' == 'System.Windows.Controls.Ribbon' OR
-        '%(FilesToBundle.Filename)' == 'ReachFramework' OR
-        '%(FilesToBundle.Filename)' == 'System.Printing' OR
-        '%(FilesToBundle.Filename)' == 'PresentationUI' OR
         '%(FilesToBundle.Filename)' == 'PresentationFramework.Fluent' OR
         '%(FilesToBundle.Filename)' == 'PresentationFramework.Luna' OR
         '%(FilesToBundle.Filename)' == 'PresentationFramework.Aero' OR

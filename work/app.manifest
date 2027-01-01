@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="3.0.0.0" name="CanliCeviri.app" />
-  <description>CanliCeviri Live Subtitles — Real-Time Voice Translation Overlay</description>
+  <assemblyIdentity version="1.1.0.0" name="SweetVoice.app" />
+  <description>SweetVoice — Real-Time Voice Translation Overlay</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">

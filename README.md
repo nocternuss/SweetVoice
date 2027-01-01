@@ -8,9 +8,11 @@ Speech recognition runs locally on your CPU using Whisper (`ggml-base-q5_1`), bu
 
 ## Download
 
-Download `SweetVoice.exe` from the [latest release](https://github.com/nocternuss/SweetVoice/releases/latest) and run it directly on Windows 10 or 11 (x64).
+Download **`SweetVoice-v1.1-win-x64.zip`** from the [latest release](https://github.com/nocternuss/SweetVoice/releases/latest), unzip it, and run `SweetVoice.exe` on Windows 10 or 11 (x64).
 
-> **Why is the `.exe` ~112 MB?**
+> **Windows SmartScreen note:** SweetVoice is an open-source build without a paid code-signing certificate, so Windows Defender SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**, verify the hash against `SHA256.txt` on the release page, or build it yourself from source below.
+
+> **Why is the archive ~104 MB (`SweetVoice.exe` ~112 MB)?**
 > Everything is packed into one portable file so it runs on a fresh PC with zero setup:
 > - `~57 MB` — quantized Whisper AI model (`ggml-base-q5_1.bin`)
 > - `~50 MB` — self-contained .NET 10 + WPF runtime

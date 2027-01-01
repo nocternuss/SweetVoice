@@ -522,7 +522,7 @@ public partial class SettingsWindow : Window
 
 	private void HighlightQuickStartCard(string activeTag)
 	{
-		var onBorder = new SolidColorBrush(Color.FromRgb(48, 209, 88));
+		var onBorder = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255));
 		var offBorder = (Brush)FindResource("CardBorderBrush");
 		BtnQsGaming.BorderBrush = activeTag == "gaming" ? onBorder : offBorder;
 		BtnQsMedia.BorderBrush = activeTag == "media" ? onBorder : offBorder;

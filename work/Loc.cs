@@ -168,7 +168,7 @@ public static class Loc
 		["chk_dual_mic"] = ("Also capture my microphone (two-way conversation)", "Mikrofonumu da dinle (karşılıklı sohbet)", "Capturer aussi mon micro (double canal)"),
 		["dual_mic_tip"] = ("Records both the selected app/system audio and your microphone simultaneously, labeling your speech as You.", "Seçili uygulama/sistem sesiyle birlikte kendi mikrofonunu da dinler ve konuşmanı Ben olarak işaretler.", "Capture simultanément le son système/app et votre micro."),
 		["speaker_you"] = ("You", "Ben", "Moi"),
-		["src_dual_tag"] = ("+ Mic", "+ Mikrofon", "+ Micro"),
+		["src_dual_tag"] = ("+ Mic", "+ Mik", "+ Micro"),
 		["tip_reply"] = ("Quick reply translator (type to translate & copy)", "Hızlı yanıt çevirici (yaz, çevir ve kopyala)", "Réponse rapide traduite"),
 		["reply_placeholder"] = ("Type a reply in {0} and press Enter…", "{0} yanıt yaz ve Enter'a bas…", "Tapez en {0} puis Entrée…"),
 		["reply_copied"] = ("Copied reply", "Yanıt kopyalandı", "Réponse copiée"),

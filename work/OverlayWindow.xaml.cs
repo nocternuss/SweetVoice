@@ -44,7 +44,7 @@ public partial class OverlayWindow : Window
 	private static readonly SolidColorBrush StatusPausedHaloBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(26, 122, 132, 150));
 	private static readonly SolidColorBrush CleanHoverBarBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(228, 6, 8, 13));
 	private static readonly SolidColorBrush TransparentBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(0, 0, 0, 0));
-	private static readonly Brush WaveLiveBrush = FreezeLinear(Color.FromRgb(56, 189, 248), Color.FromRgb(48, 209, 88));
+	private static readonly Brush WaveLiveBrush = FreezeLinear(Color.FromRgb(226, 232, 240), Color.FromRgb(48, 209, 88));
 	private static readonly SolidColorBrush[] WaveIdleBrushes =
 	{
 		FreezeBrush(System.Windows.Media.Color.FromArgb(104, 210, 224, 245)),
@@ -276,13 +276,25 @@ public partial class OverlayWindow : Window
 		}
 	}
 
+	private void SyncStatusDisplay(string text)
+	{
+		TxtStatus.Text = text;
+		if (TxtStatusInline != null) TxtStatusInline.Text = text;
+	}
+
 	private void UpdateHeaderLayout()
 	{
-		bool compact = !_isCompactCollapsed && HoverToolbar.ActualWidth > 0 && HoverToolbar.ActualWidth < 570;
-		Grid.SetColumnSpan(TxtStatus, compact ? 5 : 1);
-		Grid.SetColumn(TxtStatus, compact ? 0 : 4);
-		Grid.SetRow(TxtStatus, compact ? 1 : 0);
-		TxtStatus.TextWrapping = compact ? TextWrapping.Wrap : TextWrapping.NoWrap;
+		double w = HoverToolbar.ActualWidth;
+		if (w <= 0) w = ActualWidth > 0 ? ActualWidth - 20 : Width - 20;
+
+		// Collapse audio text cleanly to icon-only below 565px so Row 0 pills NEVER collide with right buttons!
+		bool hideAudioLabel = w < 565;
+		if (TxtAudioPill != null) TxtAudioPill.Visibility = hideAudioLabel ? Visibility.Collapsed : Visibility.Visible;
+
+		// Dock status readout to Row 1 when below 650px (non-collapsed) so nothing ever truncates or overlaps!
+		bool secondRow = !_isCompactCollapsed && w < 650;
+		if (TxtStatusInline != null) TxtStatusInline.Visibility = secondRow ? Visibility.Collapsed : Visibility.Visible;
+		TxtStatus.Visibility = secondRow ? Visibility.Visible : Visibility.Collapsed;
 	}
 
 	private string DisplayModeShortLabel(string mode) => mode switch
@@ -367,6 +379,7 @@ public partial class OverlayWindow : Window
 		if (_cfg.AllowEnglishMixing && _cfg.SourceIso is not ("auto" or "en" or "")) srcPill += "+EN";
 		TxtLangPill.Text = srcPill + " → " + LangOption.ShortFor(_cfg.TargetIso);
 		TxtAudioPill.Text = SourceShortLabel();
+		UpdateHeaderLayout();
 	}
 
 	private void ApplyGlassBackdrop()
@@ -1018,6 +1031,10 @@ public partial class OverlayWindow : Window
 		_lastError = isErr ? msg : "";
 		if (msg.Contains("Whisper AI (Built-in)", StringComparison.OrdinalIgnoreCase))
 			msg = msg.Replace("Whisper AI (Built-in)", "Whisper · Built-in", StringComparison.OrdinalIgnoreCase);
+		else if (msg.Contains("Whisper AI (Dahili)", StringComparison.OrdinalIgnoreCase))
+			msg = msg.Replace("Whisper AI (Dahili)", "Whisper · Dahili", StringComparison.OrdinalIgnoreCase);
+		else if (msg.Contains("Whisper AI (Intégré)", StringComparison.OrdinalIgnoreCase))
+			msg = msg.Replace("Whisper AI (Intégré)", "Whisper · Intégré", StringComparison.OrdinalIgnoreCase);
 		if (!isErr && !_isPaused)
 		{
 			_baseStatusText = msg.Contains('·') ? msg : (msg + " · " + SourceShortLabel());
@@ -1025,13 +1042,13 @@ public partial class OverlayWindow : Window
 
 		if (_isPaused)
 		{
-			TxtStatus.Text = Loc.Get("status_paused");
+			SyncStatusDisplay(Loc.Get("status_paused"));
 			StatusDot.Fill = StatusPausedBrush;
 			StatusHalo.Fill = StatusPausedHaloBrush;
 		}
 		else
 		{
-			TxtStatus.Text = isErr ? msg : _baseStatusText;
+			SyncStatusDisplay(isErr ? msg : _baseStatusText);
 			StatusDot.Fill = isErr ? StatusErrBrush : StatusOkBrush;
 			StatusHalo.Fill = isErr ? StatusErrHaloBrush : StatusOkHaloBrush;
 		}
@@ -1071,8 +1088,8 @@ public partial class OverlayWindow : Window
 				string note=title is "waiting" or "audio_waiting" or "audio_unavailable" or "missing_output" ? Loc.Get(title) :
 					signal && now-_signalStart>6000 && now-_recognized>6000 ? Loc.Get("audio_only") :
 					!signal && now-_recognized>4000 ? Loc.Get("audio_quiet") : "";
-				if(note.Length>0) { TxtStatus.Text=note; _showHint=true; }
-				else if(_showHint) { TxtStatus.Text=_baseStatusText; _showHint=false; }
+				if(note.Length>0) { SyncStatusDisplay(note); _showHint=true; }
+				else if(_showHint) { SyncStatusDisplay(_baseStatusText); _showHint=false; }
 			}
 			return;
 		}
@@ -1135,9 +1152,9 @@ public partial class OverlayWindow : Window
 			{
 				SetCompactCollapsed(shouldCollapse, animate: true);
 				if (shouldCollapse && !_hasError && !_isPaused)
-					TxtStatus.Text = Loc.Get("compact_idle");
+					SyncStatusDisplay(Loc.Get("compact_idle"));
 				else if (!shouldCollapse && !_hasError && !_isPaused && TxtStatus.Text == Loc.Get("compact_idle"))
-					TxtStatus.Text = _baseStatusText;
+					SyncStatusDisplay(_baseStatusText);
 			}
 		}
 	}
@@ -1190,7 +1207,7 @@ public partial class OverlayWindow : Window
 			slot.OriginalText=upd.OriginalText;
 			slot.TextSeenAt=Environment.TickCount64;
 			slot.FirstTranslationMs=null;
-			if(!_hasError && !_isPaused && upd.UttId>=_activeUttId) TxtStatus.Text=_baseStatusText;
+			if(!_hasError && !_isPaused && upd.UttId>=_activeUttId) SyncStatusDisplay(_baseStatusText);
 		}
 		if (!string.IsNullOrWhiteSpace(upd.TranslatedText))
 		{
@@ -1201,7 +1218,7 @@ public partial class OverlayWindow : Window
 				var ms=slot.FirstTranslationMs.Value;
 				string measured=ms<1?"<1":ms.ToString();
 				_showHint=false;
-				TxtStatus.Text=$"{_baseStatusText} · {measured} ms";
+				SyncStatusDisplay($"{_baseStatusText} · {measured} ms");
 			}
 			slot.TranslatedSource = upd.OriginalText;
 			slot.TranslatedText = upd.TranslatedText;
@@ -1397,9 +1414,9 @@ public partial class OverlayWindow : Window
 		try
 		{
 			string prev = TxtStatus.Text;
-			TxtStatus.Text = $"{_baseStatusText} · {label}";
+			SyncStatusDisplay($"{_baseStatusText} · {label}");
 			await System.Threading.Tasks.Task.Delay(1200);
-			if (TxtStatus.Text.EndsWith(label)) TxtStatus.Text = prev;
+			if (TxtStatus.Text.EndsWith(label)) SyncStatusDisplay(prev);
 		}
 		catch
 		{
@@ -1413,9 +1430,9 @@ public partial class OverlayWindow : Window
 		{
 			Clipboard.SetText(text);
 			string prev = TxtStatus.Text;
-			TxtStatus.Text = $"{_baseStatusText} · {Loc.Get("row_copied")}";
+			SyncStatusDisplay($"{_baseStatusText} · {Loc.Get("row_copied")}");
 			await System.Threading.Tasks.Task.Delay(1100);
-			if (TxtStatus.Text.EndsWith(Loc.Get("row_copied"))) TxtStatus.Text = prev;
+			if (TxtStatus.Text.EndsWith(Loc.Get("row_copied"))) SyncStatusDisplay(prev);
 		}
 		catch
 		{

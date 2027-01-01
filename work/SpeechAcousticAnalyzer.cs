@@ -255,6 +255,8 @@ internal static class SpeechAcousticAnalyzer
 		double zcrSum = 0.0;
 		double pitchSum = 0.0;
 		int pitchFrames = 0;
+		double rmsSum = 0.0;
+		double rmsSqSum = 0.0;
 		double b1Sum = 0.0, b2Sum = 0.0, b3Sum = 0.0, b4Sum = 0.0;
 
 		float[] frameBuf = new float[frameSize];
@@ -304,6 +306,8 @@ internal static class SpeechAcousticAnalyzer
 			}
 
 			float rms = MathF.Sqrt((float)(totalE / frameSize));
+			rmsSum += rms;
+			rmsSqSum += (double)rms * rms;
 			if (rms < 0.0012f)
 			{
 				curContiguous = 0;
@@ -353,6 +357,16 @@ internal static class SpeechAcousticAnalyzer
 			(float)(b2Sum / speechFrames),
 			(float)(b3Sum / speechFrames),
 			(float)(b4Sum / speechFrames));
+
+		// Reject steady unvoiced broadband noise/hiss/fan hum (zero harmonic pitch AND flat temporal envelope)
+		// Real whispered speech still exhibits syllable modulation (rmsCv >= 0.25); pitched speech/tones have pitchFrames >= 2.
+		if (pitchFrames == 0 && totalFrames >= 12)
+		{
+			double meanRms = rmsSum / totalFrames;
+			double varRms = Math.Max(0.0, (rmsSqSum / totalFrames) - meanRms * meanRms);
+			double rmsCv = meanRms > 1e-6 ? Math.Sqrt(varRms) / meanRms : 0.0;
+			if (rmsCv < 0.24) return false;
+		}
 
 		// Require >= 60ms contiguous speech (rejects isolated 20-40ms mechanical keyboard clicks!)
 		return speechFrames >= 3 && maxContiguous >= 3;

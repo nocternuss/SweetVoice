@@ -93,20 +93,31 @@ public sealed partial class TranslationEngine : IDisposable
 	private static readonly HashSet<string> WhisperHallucinations = new(StringComparer.Ordinal)
 	{
 		"thank you for watching", "thanks for watching", "thank you for watching this video", "thanks for watching this video",
+		"thank you for listening", "thanks for listening", "see you in the next video", "see you next time",
 		"please subscribe", "subscribe", "subscribe to my channel", "like and subscribe",
-		"subtitles by", "captioned by", "amara.org", "music", "applause", "laughter", "silence", "you",
-		"music playing", "soft music", "upbeat music", "instrumental", "singing",
+		"subtitles by", "captioned by", "translated by", "transcribed by", "amara.org",
+		"music", "applause", "laughter", "silence", "you",
+		"music playing", "soft music", "upbeat music", "background music", "instrumental", "singing",
 		"natural spoken english", "français naturel parlé", "doğal, günlük konuşma türkçesi",
 		"la la", "la la la", "na na", "na na na", "ooh", "aah", "hmm", "uh", "um", "mm",
 		"izlediğiniz için teşekkürler", "izlediğiniz için teşekkür ederim", "izlediğiniz için çok teşekkürler",
 		"izlediğiniz için çok teşekkür ederim", "videomu izlediğiniz için teşekkür ederim",
-		"videoyu izlediğiniz için teşekkürler", "abone olmayı unutmayın", "kanalıma abone olmayı unutmayın",
-		"kanalımıza abone olmayı unutmayın", "abone olun", "beğenmeyi unutmayın",
+		"videoyu izlediğiniz için teşekkürler", "dinlediğiniz için teşekkürler", "dinlediğiniz için teşekkür ederim",
+		"abone olmayı unutmayın", "kanalıma abone olmayı unutmayın", "kanalımıza abone olmayı unutmayın",
+		"abone olun", "lütfen abone olun", "beğenmeyi unutmayın", "iyi seyirler",
 		"bir sonraki videoda görüşmek üzere", "sonraki videoda görüşmek üzere",
 		"altyazı m.k", "altyazı", "müzik", "alkış",
 		"merci d'avoir regardé", "merci d'avoir regardé cette vidéo", "merci d'avoir suivi cette vidéo",
-		"merci de votre attention", "n'oubliez pas de vous abonner", "abonnez-vous",
-		"sous-titres", "sous-titrage", "musique", "applaudissements"
+		"merci de votre attention", "n'oubliez pas de vous abonner", "abonnez-vous", "à la prochaine",
+		"sous-titres", "sous-titrage", "sous-titrage st' 501", "sous-titrage société radio-canada",
+		"société radio-canada", "musique", "applaudissements",
+		"untertitel", "vielen dank fürs zuschauen", "danke fürs zuschauen",
+		"subtítulos", "gracias por ver", "gracias por ver este video", "suscríbete",
+		"sottotitoli", "grazie per aver guardato", "legendas", "obrigado por assistir",
+		"субтитры", "спасибо за просмотр", "продолжение следует",
+		"ご視聴ありがとうございました", "チャンネル登録お願いします",
+		"시청해 주셔서 감사합니다", "구독과 좋아요",
+		"谢谢观看", "感谢观看", "请订阅"
 	};
 
 	public bool IsPaused
@@ -699,8 +710,8 @@ public sealed partial class TranslationEngine : IDisposable
 		{
 			if(_paused) return;
 			_lastVadFrame=Environment.TickCount64;
-			float onsetFloor = _cfg.WhisperBoost ? 0.00085f : 0.0020f;
-			float sustainFloor = _cfg.WhisperBoost ? 0.00045f : 0.0010f;
+			float onsetFloor = _cfg.WhisperBoost ? 0.0016f : 0.0026f;
+			float sustainFloor = _cfg.WhisperBoost ? 0.0008f : 0.0013f;
 			float onsetGate = Math.Max(onsetFloor, _vadNoiseFloor * 2.3f);
 			float sustainGate = Math.Max(sustainFloor, _vadNoiseFloor * 1.55f);
 			bool voiced = rms >= (_vadInSpeech ? sustainGate : onsetGate);
@@ -1649,13 +1660,29 @@ public sealed partial class TranslationEngine : IDisposable
 		if (lower.StartsWith("subtitles by", StringComparison.Ordinal) ||
 		    lower.StartsWith("sous-titres", StringComparison.Ordinal) ||
 		    lower.StartsWith("sous-titrage", StringComparison.Ordinal) ||
-		    lower.StartsWith("altyazı ", StringComparison.Ordinal) ||
+		    lower.StartsWith("altyazı", StringComparison.Ordinal) ||
+		    lower.StartsWith("untertitel", StringComparison.Ordinal) ||
+		    lower.StartsWith("subtítulos", StringComparison.Ordinal) ||
+		    lower.StartsWith("sottotitoli", StringComparison.Ordinal) ||
+		    lower.StartsWith("legendas", StringComparison.Ordinal) ||
 		    lower.Contains("amara.org", StringComparison.Ordinal) ||
+		    lower.Contains("radio-canada", StringComparison.Ordinal) ||
+		    lower.Contains("st' 501", StringComparison.Ordinal) ||
 		    lower.Contains("izlediğiniz için teşekkür", StringComparison.Ordinal) ||
+		    lower.Contains("dinlediğiniz için teşekkür", StringComparison.Ordinal) ||
 		    lower.Contains("abone olmayı unutmayın", StringComparison.Ordinal) ||
+		    lower.Contains("kanalıma abone", StringComparison.Ordinal) ||
 		    lower.Contains("merci d'avoir regardé", StringComparison.Ordinal) ||
 		    lower.Contains("thanks for watching", StringComparison.Ordinal) ||
-		    lower.Contains("thank you for watching", StringComparison.Ordinal))
+		    lower.Contains("thank you for watching", StringComparison.Ordinal) ||
+		    lower.Contains("thanks for listening", StringComparison.Ordinal) ||
+		    lower.Contains("thank you for listening", StringComparison.Ordinal) ||
+		    lower.Contains("vielen dank fürs zuschauen", StringComparison.Ordinal) ||
+		    lower.Contains("gracias por ver", StringComparison.Ordinal) ||
+		    lower.Contains("спасибо за просмотр", StringComparison.Ordinal) ||
+		    lower.Contains("ご視聴ありがとう", StringComparison.Ordinal) ||
+		    lower.Contains("시청해 주셔서 감사", StringComparison.Ordinal) ||
+		    lower.Contains("谢谢观看", StringComparison.Ordinal))
 		{
 			return true;
 		}

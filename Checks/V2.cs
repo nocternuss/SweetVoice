@@ -125,10 +125,36 @@ partial class Checks {
     Check(TranslationEngine.IsHallucination("İzlediğiniz için teşekkür ederim.") &&
           TranslationEngine.IsHallucination("Musique") &&
           TranslationEngine.IsHallucination("Merci d’avoir regardé.") &&
+          TranslationEngine.IsHallucination("Sous-titrage ST' 501") &&
+          TranslationEngine.IsHallucination("Sous-titrage Société Radio-Canada") &&
+          TranslationEngine.IsHallucination("Altyazı M.K.") &&
+          TranslationEngine.IsHallucination("Vielen Dank fürs Zuschauen") &&
           TranslationEngine.IsHallucination("Natural spoken English.") &&
           TranslationEngine.IsHallucination("yeah yeah yeah") &&
           !TranslationEngine.IsHallucination("Teşekkür ederim.") &&
           !TranslationEngine.IsHallucination("Wait, I'm right behind you."), "whisper hallucination guard");
+
+    // Token-confidence phantom gate: drops low-confidence silence/music/wrong-lang outputs while keeping clear speech
+    Check(LocalWhisperService.ShouldRejectSegment("Evet.", 0f, 0.67f, 0.87f, 0.14f, 0.14f, 1, false) &&
+          LocalWhisperService.ShouldRejectSegment("Bye.", 0f, 0.48f, 0.86f, 0.16f, 0.16f, 1, false) &&
+          LocalWhisperService.ShouldRejectSegment("Thank you.", 0f, 0.74f, 1.0f, 0.25f, 0.62f, 2, false) &&
+          LocalWhisperService.ShouldRejectSegment("Wait, je suis derrière toi", 0f, 0.52f, 0.93f, 0.06f, 0.51f, 6, false) &&
+          !LocalWhisperService.ShouldRejectSegment("Thank you.", 0f, 0.77f, 1.0f, 0.91f, 0.94f, 2, false) &&
+          !LocalWhisperService.ShouldRejectSegment("Yes.", 0f, 0.62f, 0.80f, 0.80f, 0.80f, 1, false) &&
+          !LocalWhisperService.ShouldRejectSegment("Wait, I am right behind you.", 0f, 0.80f, 1.0f, 0.76f, 0.95f, 7, false), "token confidence phantom gate");
+
+    // Steady unvoiced pink noise must be rejected by acoustic analyzer before reaching Whisper
+    var pinkRng = new Random(42);
+    byte[] pinkWav = new byte[44 + 16000 * 2 * 2];
+    float pinkLp = 0f;
+    for (int i = 0; i < 32000; i++)
+    {
+        pinkLp = pinkLp * 0.85f + ((float)pinkRng.NextDouble() * 2f - 1f) * 0.15f;
+        short s = (short)Math.Clamp(pinkLp * 0.06f * 32767f, -32768f, 32767f);
+        pinkWav[44 + i * 2] = (byte)(s & 0xFF);
+        pinkWav[44 + i * 2 + 1] = (byte)((s >> 8) & 0xFF);
+    }
+    Check(!SpeechAcousticAnalyzer.AnalyzeSpeech(pinkWav, out _), "reject steady pink noise");
 
     Directory.Delete(dir);
  }

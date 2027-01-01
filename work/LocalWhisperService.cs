@@ -422,11 +422,13 @@ internal static class LocalWhisperService
 				.WithThreads(threads)
 				.WithNoContext()
 				.WithProbabilities()
-				.WithNoSpeechThreshold(isPartial ? 0.62f : 0.54f)
-				.WithTemperature(0.0f);
+				.WithNoSpeechThreshold(isPartial ? 0.60f : 0.52f)
+				.WithLogProbThreshold(-0.90f)
+				.WithEntropyThreshold(2.20f)
+				.WithMaxTokensPerSegment(48)
+				.WithTemperature(0.0f)
+				.WithTemperatureInc(0.0f);
 			if (isPartial) builder.WithSingleSegment();
-			if (eco && sampleCount <= 64000 && lockedIso.Length==2 && _loadedTier=="turbo")
-				builder.WithAudioContextSize(896);
 
 			string prompt = BuildPrompt(lockedIso, customNames, allowEnglishMixing);
 			if (prompt.Length > 0) builder.WithPrompt(prompt);
@@ -434,21 +436,26 @@ internal static class LocalWhisperService
 			await using WhisperProcessor processor = builder.Build();
 			StringBuilder sb = new();
 			string detected = whisperLang == "auto" ? "" : whisperLang;
+			float bestFirstProb = 0f;
+			float sumMeanProb = 0f;
+			int acceptedSegs = 0;
 
 			try
 			{
 				await foreach (SegmentData seg in processor.ProcessAsync(samples, ct).ConfigureAwait(false))
 				{
-					// Reject silence / instrumental intro / music beat hallucinations before emitting text
-					if (seg.NoSpeechProbability >= 0.66f) continue;
-					if (seg.NoSpeechProbability >= 0.45f && seg.Probability > 0f && seg.Probability < 0.48f) continue;
-					if (seg.Probability > 0f && seg.Probability < 0.28f && seg.MaxProbability < 0.55f) continue;
+					string cleaned = CleanSegmentText(seg.Text);
+					if (cleaned.Length == 0) continue;
+					ComputeContentTokenStats(seg, out float firstProb, out float meanProb, out int contentCount);
+					if (ShouldRejectSegment(cleaned, seg.NoSpeechProbability, seg.Probability, seg.MaxProbability, firstProb, meanProb, contentCount, isPartial))
+						continue;
 					if (string.IsNullOrEmpty(detected) && !string.IsNullOrWhiteSpace(seg.Language))
 					{
 						detected = seg.Language.Trim().ToLowerInvariant();
 					}
-					string cleaned = CleanSegmentText(seg.Text);
-					if (cleaned.Length == 0) continue;
+					if (firstProb > bestFirstProb) bestFirstProb = firstProb;
+					sumMeanProb += meanProb;
+					acceptedSegs++;
 					if (sb.Length > 0) sb.Append(' ');
 					sb.Append(cleaned);
 				}
@@ -466,6 +473,21 @@ internal static class LocalWhisperService
 			if (IsLatinLang(lockedIso) && ContainsNonLatinScript(finalText))
 			{
 				return ("", "");
+			}
+
+			// Guard 1b: When user locked a language (strict mode, AllowEnglishMixing OFF) and audio
+			// is clearly in a different language (e.g. English song playing while FR/TR is locked),
+			// Whisper produces low-start-confidence cross-language gibberish. Drop it cleanly.
+			if (lockedIso.Length == 2 && !allowEnglishMixing && acceptedSegs > 0)
+			{
+				float avgMeanProb = sumMeanProb / acceptedSegs;
+				int wc = finalText.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+				if (wc >= 3 && bestFirstProb > 0f && bestFirstProb < 0.42f)
+				{
+					string lex = LangDetector.Detect(finalText, "auto", "", "");
+					if (lex.Length == 2 && lex != lockedIso && avgMeanProb < 0.80f)
+						return ("", "");
+				}
 			}
 
 			// Guard 2: In Auto mode, once Latin speech is established, drop short noisy non-Latin
@@ -548,6 +570,104 @@ internal static class LocalWhisperService
 		var names = customNames.Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 		if (names.Length == 0) return "";
 		return "Names: " + string.Join(", ", names) + ".";
+	}
+
+	private static readonly HashSet<string> AmbiguousShortPhantoms = new(StringComparer.Ordinal)
+	{
+		"thank you", "thanks", "thank you very much", "thank you so much", "you're welcome",
+		"bye", "bye bye", "goodbye", "good bye", "see you", "see you next time",
+		"yes", "yeah", "yep", "no", "oh", "ah", "uh", "um", "hmm", "okay", "ok", "hey", "you", "so", "well", "right",
+		"evet", "hayır", "tamam", "teşekkürler", "teşekkür ederim", "çok teşekkürler", "görüşürüz", "hoşça kalın", "iyi günler", "merhaba",
+		"merci", "merci beaucoup", "oui", "ouais", "non", "au revoir", "à bientôt", "salut", "bonjour", "d'accord",
+		"danke", "vielen dank", "tschüss", "ja", "nein",
+		"gracias", "muchas gracias", "adiós", "sí",
+		"grazie", "ciao", "obrigado", "obrigada", "спасибо", "да", "нет"
+	};
+
+	private static void ComputeContentTokenStats(SegmentData seg, out float firstProb, out float meanProb, out int contentCount)
+	{
+		firstProb = 0f;
+		meanProb = 0f;
+		contentCount = 0;
+		var toks = seg.Tokens;
+		if (toks == null || toks.Length == 0) return;
+
+		double sum = 0.0;
+		int count = 0;
+		float first = 0f;
+		for (int i = 0; i < toks.Length; i++)
+		{
+			var t = toks[i];
+			// Special tokens (>= 50257) include timestamps & control tokens; skip common punctuation/space BPE IDs
+			if (t.Id >= 50257) continue;
+			if (t.Id is 0 or 11 or 12 or 13 or 25 or 26 or 30 or 220 or 986 or 2644) continue;
+			float p = t.Probability;
+			if (count == 0) first = p;
+			sum += p;
+			count++;
+		}
+		if (count == 0)
+		{
+			for (int i = 0; i < toks.Length; i++)
+			{
+				if (toks[i].Id >= 50257) continue;
+				if (count == 0) first = toks[i].Probability;
+				sum += toks[i].Probability;
+				count++;
+			}
+		}
+		if (count > 0)
+		{
+			firstProb = first;
+			meanProb = (float)(sum / count);
+			contentCount = count;
+		}
+	}
+
+	internal static bool ShouldRejectSegment(
+		string cleanedText,
+		float noSpeechProb,
+		float segProb,
+		float segMaxProb,
+		float firstContentProb,
+		float meanContentProb,
+		int contentTokenCount,
+		bool isPartial)
+	{
+		if (string.IsNullOrWhiteSpace(cleanedText)) return true;
+		if (TranslationEngine.IsHallucination(cleanedText)) return true;
+
+		// Models where NoSpeechProbability is populated (base/small)
+		if (noSpeechProb >= 0.60f) return true;
+		if (noSpeechProb >= 0.42f && meanContentProb > 0f && meanContentProb < 0.62f) return true;
+
+		if (contentTokenCount > 0)
+		{
+			// Reject wrong-language forced-decode gibberish and noise/instrumental guesses
+			// (Empirical large-v3-turbo: wrong-lang=0.06..0.07, pink noise=0.14, instrumental=0.16..0.25, real speech=0.55..0.95)
+			if (firstContentProb < (isPartial ? 0.28f : 0.22f)) return true;
+			if (meanContentProb < (isPartial ? 0.48f : 0.42f)) return true;
+			if (firstContentProb < 0.35f && meanContentProb < 0.66f) return true;
+
+			// Single/short 1-2 word silence/music favorite phantoms ("Thank you.", "Evet.", "Bye.", "Merci.")
+			// pass ONLY when clearly spoken with high content-token confidence!
+			string norm = cleanedText.Replace('İ', 'i').Replace('’', '\'').ToLowerInvariant()
+				.Replace("\u0307", "").Trim('.', '!', '?', ' ', '…', '-', '—', '"', '\'');
+			if (AmbiguousShortPhantoms.Contains(norm))
+			{
+				if (firstContentProb < 0.56f || meanContentProb < 0.60f) return true;
+			}
+			else if (contentTokenCount <= 2)
+			{
+				if (firstContentProb < 0.42f || meanContentProb < 0.48f) return true;
+			}
+		}
+		else
+		{
+			if (noSpeechProb >= 0.45f && segProb > 0f && segProb < 0.50f) return true;
+			if (segProb > 0f && segProb < 0.30f && segMaxProb < 0.58f) return true;
+		}
+		return false;
 	}
 
 	private static string CleanSegmentText(string? raw)

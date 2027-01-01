@@ -103,7 +103,12 @@ public partial class OverlayWindow : Window
 				if (session != _session) return;
 				if (!string.IsNullOrWhiteSpace(upd.DetectedLang) && !upd.DetectedLang.Equals(_cfg.TargetIso, StringComparison.OrdinalIgnoreCase))
 				{
-					_lastForeignLang = upd.DetectedLang;
+					if (upd.IsFinal && upd.DetectedLang.Length == 2)
+					{
+						_lastForeignLang = upd.DetectedLang;
+						if (_cfg.SourceIso is "auto" or "")
+							_micEngine?.SetReplyTarget(ResolveReplyTargetIso());
+					}
 					UpdateReplyDirectionLabel();
 				}
 				int mappedId = MapUnifiedUttId(isMic: false, upd.UttId);
@@ -182,9 +187,10 @@ public partial class OverlayWindow : Window
 	{
 		if (_pendingUpdate == null) return;
 		BtnUpdateNow.IsEnabled = false;
+		BtnUpdateNow.Content = "0%";
 		bool relaunch = await UpdateService.DownloadAndApplyUpdateAsync(
 			_pendingUpdate,
-			pct => Dispatcher.BeginInvoke(() => BtnUpdateNow.Content = string.Format(Loc.Get("upd_downloading"), pct)),
+			pct => Dispatcher.BeginInvoke(() => { if (!BtnUpdateNow.IsEnabled) BtnUpdateNow.Content = $"{pct}%"; }),
 			System.Threading.CancellationToken.None);
 		if (relaunch)
 		{
@@ -195,6 +201,7 @@ public partial class OverlayWindow : Window
 		{
 			BtnUpdateNow.Content = Loc.Get("upd_btn");
 			BtnUpdateNow.IsEnabled = true;
+			TxtUpdateMsg.Text = Loc.Get("upd_failed");
 		}
 	}
 
@@ -681,9 +688,9 @@ public partial class OverlayWindow : Window
 		{
 			var micAudio = new AudioCapture { FocusVocals = false, WhisperBoost = _cfg.WhisperBoost };
 			var micEngine = new TranslationEngine(_translator);
-			string replyTarget = _cfg.SourceIso is "auto" or "" ? _lastForeignLang : _cfg.SourceIso;
-			if (replyTarget.Equals(_cfg.TargetIso, StringComparison.OrdinalIgnoreCase))
-				replyTarget = _cfg.TargetIso == "en" ? "tr" : "en";
+			_micAudio = micAudio;
+			_micEngine = micEngine;
+			string replyTarget = ResolveReplyTargetIso();
 			var micCfg = new AppSettings
 			{
 				UiLanguage = _cfg.UiLanguage,
@@ -702,6 +709,8 @@ public partial class OverlayWindow : Window
 				UseSmallWhisperModel = _cfg.UseSmallWhisperModel,
 				LocalModelTier = _cfg.LocalModelTier,
 				EnableGpuAcceleration = _cfg.EnableGpuAcceleration,
+				EcoMode = _cfg.EcoMode,
+				OfflineTranslation = _cfg.OfflineTranslation,
 				EnableSentenceStitching = _cfg.EnableSentenceStitching
 			};
 			// Upgraded dual-mic acoustic echo bleed gate (rolling 320ms system envelope + lexical overlap filter)
@@ -734,8 +743,6 @@ public partial class OverlayWindow : Window
 			};
 			int sr = micAudio.Start("mic:default");
 			micEngine.Start(micCfg, sr, _isPaused, configureTranslator: false);
-			_micAudio = micAudio;
-			_micEngine = micEngine;
 		}
 		catch
 		{
@@ -768,8 +775,9 @@ public partial class OverlayWindow : Window
 			_signalStart=_recognized=0;
 			_audio.FocusVocals=_cfg.FocusVocals;
 			_audio.WhisperBoost=_cfg.WhisperBoost;
+			_translator.Configure(_cfg);
+			if (SpeechCheck.ConfigurationIssue(_cfg) is string issue) { _audio.Stop(); SetStatus(issue,true); return; }
 			int sampleRate = _audio.Start(_cfg.AudioSourceId);
-			if (SpeechCheck.ConfigurationIssue(_cfg) is string issue) { SetStatus(issue,true); return; }
 			_engine.Start(_cfg, sampleRate,_isPaused);
 			StartMicPipeline(_session);
 			SetStatus(EngineShortLabel() + " · " + SourceShortLabel(), isErr: false);
@@ -1172,7 +1180,7 @@ public partial class OverlayWindow : Window
 	{
 		_wordCts?.Cancel();
 		_wordCts?.Dispose();
-		_wordCts = new System.Threading.CancellationTokenSource(4000);
+		_wordCts = new System.Threading.CancellationTokenSource(_cfg.OfflineTranslation ? 30000 : 4000);
 		var ct = _wordCts.Token;
 
 		string srcLang = "auto";
@@ -1227,6 +1235,7 @@ public partial class OverlayWindow : Window
 	private string ResolveReplyTargetIso()
 	{
 		string s = (_cfg.SourceIso ?? "auto").Trim().ToLowerInvariant();
+		if (s is "en+fr" or "enfr-fast") s = "auto";
 		if (s is not ("auto" or "") && !s.Equals(_cfg.TargetIso, StringComparison.OrdinalIgnoreCase)) return s;
 		if (!string.IsNullOrWhiteSpace(_lastForeignLang) && !_lastForeignLang.Equals(_cfg.TargetIso, StringComparison.OrdinalIgnoreCase))
 			return _lastForeignLang;
@@ -1279,7 +1288,7 @@ public partial class OverlayWindow : Window
 		BtnReplySend.IsEnabled = false;
 		try
 		{
-			using var cts = new System.Threading.CancellationTokenSource(4500);
+			using var cts = new System.Threading.CancellationTokenSource(_cfg.OfflineTranslation ? 30000 : 4500);
 			var res = await _translator.TranslateAsync(input, _cfg.TargetIso, tgt, isFinal: true, cts.Token, _cfg.TargetIso);
 			if (res.Success && !string.IsNullOrWhiteSpace(res.TranslatedText))
 			{
@@ -1560,7 +1569,12 @@ public partial class OverlayWindow : Window
 					_cfg.FocusVocals != dlg.ResultSettings.FocusVocals ||
 					_cfg.WhisperBoost != dlg.ResultSettings.WhisperBoost ||
 					_cfg.NaturalColloquial != dlg.ResultSettings.NaturalColloquial ||
-					_cfg.UseSmallWhisperModel != dlg.ResultSettings.UseSmallWhisperModel;
+					_cfg.EcoMode != dlg.ResultSettings.EcoMode ||
+					_cfg.OfflineTranslation != dlg.ResultSettings.OfflineTranslation ||
+					_cfg.LocalModelTier != dlg.ResultSettings.LocalModelTier ||
+					_cfg.EnableGpuAcceleration != dlg.ResultSettings.EnableGpuAcceleration ||
+					_cfg.AllowEnglishMixing != dlg.ResultSettings.AllowEnglishMixing ||
+					_cfg.EnableSentenceStitching != dlg.ResultSettings.EnableSentenceStitching;
 
 				bool customNamesOnly = !restartPipeline && _cfg.CustomNames != dlg.ResultSettings.CustomNames;
 

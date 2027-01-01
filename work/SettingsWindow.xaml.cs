@@ -101,38 +101,7 @@ public partial class SettingsWindow : Window
 		InitializeComponent();
 		MaxHeight = SystemParameters.WorkArea.Height;
 
-		ResultSettings = new AppSettings
-		{
-			UiLanguage = current.UiLanguage,
-			SourceIso = current.SourceIso,
-			TargetIso = current.TargetIso,
-			CustomNames = current.CustomNames ?? "",
-			ThemePreset = current.ThemePreset ?? "Carbon",
-			DisplayMode = current.DisplayMode ?? "Feed",
-			OriginalOnTop = current.OriginalOnTop,
-			UseSmallWhisperModel = current.UseSmallWhisperModel,
-			AutoCheckUpdates = current.AutoCheckUpdates,
-			EngineName = current.EngineName,
-			DeepgramKeyOrUrl = current.DeepgramKeyOrUrl,
-			SonioxKey = current.SonioxKey,
-			GeminiKey = current.GeminiKey,
-			GroqKey = current.GroqKey,
-			DeepLKey = current.DeepLKey,
-			AudioSourceId = current.AudioSourceId,
-			IncludeMic = current.IncludeMic,
-			FocusVocals = current.FocusVocals,
-			WhisperBoost = current.WhisperBoost,
-			ShowOriginal = current.ShowOriginal,
-			ShowPreviousLine = current.ShowPreviousLine,
-			AskOnStartup = current.AskOnStartup,
-			NaturalColloquial = current.NaturalColloquial,
-			FontSize = current.FontSize,
-			OpacityPct = current.OpacityPct,
-			BarX = current.BarX,
-			BarY = current.BarY,
-			BarW = current.BarW,
-			BarH = current.BarH
-		};
+		ResultSettings = current.Copy();
 
 		Loc.Current = ResultSettings.UiLanguage;
 		switch (Loc.Current)
@@ -160,6 +129,9 @@ public partial class SettingsWindow : Window
 		ChkAllowEnMix.IsChecked = ResultSettings.AllowEnglishMixing;
 		ChkTrOnTop.IsChecked = !ResultSettings.OriginalOnTop;
 		ChkGlassBlur.IsChecked = ResultSettings.EnableGlassBlur;
+		EcoSwitch.IsChecked = ResultSettings.EcoMode;
+		OfflineSwitch.IsChecked = ResultSettings.OfflineTranslation;
+		TermsBox.Text = ResultSettings.PersonalTerms ?? "";
 		ChkEnableGpu.IsChecked = ResultSettings.EnableGpuAcceleration && LocalWhisperService.HasVulkanDriver;
 		ChkEnableGpu.IsEnabled = LocalWhisperService.HasVulkanDriver;
 		ChkStitch.IsChecked = ResultSettings.EnableSentenceStitching;
@@ -191,26 +163,14 @@ public partial class SettingsWindow : Window
 		_previewTimer.Tick+=(_,_)=>UpdateMeter();
 		Loaded+=(_,_)=>{
 			PreviewSelected();
-			if (ResultSettings.AutoCheckUpdates)
-			{
-				_ = Task.Run(async () =>
-				{
-					UpdateInfo? info = await UpdateService.CheckLatestAsync().ConfigureAwait(false);
-					if (info != null && !_closed)
-						_ = Dispatcher.BeginInvoke(() => {
-							_pendingUpdate = info;
-							TxtUpdateMsg.Text = string.Format(Loc.Get("upd_available"), info.TagName);
-							BtnUpdateNow.Content = Loc.Get("upd_btn");
-							UpdateBanner.Visibility = Visibility.Visible;
-						});
-				});
-			}
+			if (ResultSettings.AutoCheckUpdates) _ = CheckUpdatesAsync(false);
 		};
 		CmbAudio.SelectionChanged+=(_,_)=>PreviewSelected();
 		CmbSource.SelectionChanged+=(_,_)=>RefreshEngineSummary();
 		CmbTarget.SelectionChanged+=(_,_)=>RefreshEngineSummary();
 		Closed+=(_,_)=>{
 			_closed=true;
+			_pull?.Cancel();
 			_probe?.Cancel();
 			_previewVersion++;
 			_previewTimer.Stop();
@@ -251,9 +211,12 @@ public partial class SettingsWindow : Window
 
 	private void ApplyLocalization()
 	{
-		Title = Loc.Get("win_settings_title") + " v1";
+		Title = Loc.Get("win_settings_title") + " v" + UpdateService.CurrentVersionShort;
 		TxtHeaderTitle.Text = Loc.Get("header_title");
-		TxtHeaderSub.Text = Loc.Current == "tr" ? "v1 · Yerel AI" : Loc.Current == "fr" ? "v1 · IA locale" : "v1 · Local AI";
+		TxtHeaderSub.Text = "v" + UpdateService.CurrentVersionShort + (Loc.Current == "tr" ? " · Yerel AI" : Loc.Current == "fr" ? " · IA locale" : " · Local AI");
+		BtnCheckUpdates.Content = Loc.Get("upd_check");
+		TxtCheckStatus.Text = "";
+		if (_pendingUpdate != null) ShowAvailableUpdate(_pendingUpdate);
 		TxtNavAudio.Text = Loc.Get("nav_audio");
 		TxtNavAppearance.Text = Loc.Get("nav_appearance");
 		TxtNavEngines.Text = Loc.Get("nav_engines");
@@ -277,7 +240,14 @@ public partial class SettingsWindow : Window
 		LblChkStitch.Text = Loc.Get("lbl_sentence_stitch");
 		LblModelTierHeader.Text = Loc.Get("lbl_model_tier");
 		RbModelBase.Content = Loc.Get("model_base_desc");
-		TxtBaseBadge.Text = Loc.Get("model_builtin");
+		TxtBaseBadge.Text = LocalWhisperService.HasEmbeddedModel ? Loc.Get("model_builtin") : "Lite";
+		EcoLabel.Text = Loc.Get("eco");
+		OfflineLabel.Text = Loc.Get("offline");
+		OfflineHint.Text = Loc.Get("offline_hint");
+		PullModel.Content = Loc.Get("pull");
+		TermsLabel.Text = Loc.Get("terms");
+		TermsHint.Text = Loc.Get("terms_hint");
+		CmbEngineMode.IsEnabled = OfflineSwitch.IsChecked != true;
 		RbModelSmall.Content = Loc.Get("model_small_desc");
 		RbModelTurbo.Content = Loc.Get("model_turbo_desc");
 		BtnDownloadSmall.Content = Loc.Get("btn_dl_small");
@@ -610,18 +580,40 @@ public partial class SettingsWindow : Window
 		else RbModelBase.IsChecked = true;
 	}
 
+	private CancellationTokenSource? _pull;
+	private void Offline_Click(object sender,RoutedEventArgs e)
+	{
+		CmbEngineMode.IsEnabled = OfflineSwitch.IsChecked != true;
+		RefreshEngineSummary();
+	}
+
+	private async void Pull_Click(object sender,RoutedEventArgs e)
+	{
+		if (_pull!=null) { _pull.Cancel(); return; }
+		using var cts = _pull = new CancellationTokenSource(TimeSpan.FromHours(2));
+		PullModel.Content = Loc.Get("cancel_pull");
+		PullStatus.Text = "Ollama…";
+		try
+		{
+			await LocalTranslation.PullAsync(new Progress<string>(s=>{ if(_pull!=null) PullStatus.Text=s; }),cts.Token);
+			PullStatus.Text = "✓ gemma3:4b";
+		}
+		catch(OperationCanceledException) { PullStatus.Text=""; }
+		catch { PullStatus.Text=Loc.Get("pull_error"); }
+		finally { _pull=null; PullModel.Content=Loc.Get("pull"); }
+	}
+
 	private void ModelTier_Click(object sender, RoutedEventArgs e)
 	{
 		if (sender == RbModelSmall && !LocalWhisperService.IsSmallModelDownloaded)
 		{
-			RbModelBase.IsChecked = true;
 			BtnDownloadSmall_Click(BtnDownloadSmall, e);
 		}
 		else if (sender == RbModelTurbo && !LocalWhisperService.IsTurboModelDownloaded)
 		{
-			RbModelBase.IsChecked = true;
 			BtnDownloadTurbo_Click(BtnDownloadTurbo, e);
 		}
+		else BindEngineModeCombo("FreeBuiltIn");
 	}
 
 	private void RefreshSmallModelUi()
@@ -643,9 +635,15 @@ public partial class SettingsWindow : Window
 		if (RbModelTurbo.IsChecked == true && !hasTurbo) RbModelBase.IsChecked = true;
 	}
 
+	private void SetModelDownloading(bool busy)
+	{
+		BtnStart.IsEnabled = RbModelBase.IsEnabled = RbModelSmall.IsEnabled = RbModelTurbo.IsEnabled =
+			BtnDownloadSmall.IsEnabled = BtnDownloadTurbo.IsEnabled = BtnDeleteSmall.IsEnabled = BtnDeleteTurbo.IsEnabled = !busy;
+	}
+
 	private async void BtnDownloadSmall_Click(object sender, RoutedEventArgs e)
 	{
-		BtnDownloadSmall.IsEnabled = false;
+		SetModelDownloading(true);
 		TxtSmallModelStatus.Visibility = Visibility.Visible;
 		TxtSmallModelStatus.Foreground = Brushes.LightSteelBlue;
 		try
@@ -654,6 +652,7 @@ public partial class SettingsWindow : Window
 				(pct, msg) => Dispatcher.BeginInvoke(() => TxtSmallModelStatus.Text = msg),
 				CancellationToken.None);
 			RbModelSmall.IsChecked = true;
+			BindEngineModeCombo("FreeBuiltIn");
 			TxtSmallModelStatus.Foreground = Brushes.MediumAquamarine;
 			RefreshSmallModelUi();
 		}
@@ -661,10 +660,11 @@ public partial class SettingsWindow : Window
 		{
 			TxtSmallModelStatus.Foreground = Brushes.LightSalmon;
 			TxtSmallModelStatus.Text = ex.GetType().Name;
+			SelectModelTierRadio(ResultSettings.LocalModelTier);
 		}
 		finally
 		{
-			BtnDownloadSmall.IsEnabled = true;
+			SetModelDownloading(false);
 		}
 	}
 
@@ -685,7 +685,7 @@ public partial class SettingsWindow : Window
 
 	private async void BtnDownloadTurbo_Click(object sender, RoutedEventArgs e)
 	{
-		BtnDownloadTurbo.IsEnabled = false;
+		SetModelDownloading(true);
 		TxtTurboModelStatus.Visibility = Visibility.Visible;
 		TxtTurboModelStatus.Foreground = Brushes.LightSteelBlue;
 		try
@@ -694,6 +694,7 @@ public partial class SettingsWindow : Window
 				(pct, msg) => Dispatcher.BeginInvoke(() => TxtTurboModelStatus.Text = msg),
 				CancellationToken.None);
 			RbModelTurbo.IsChecked = true;
+			BindEngineModeCombo("FreeBuiltIn");
 			TxtTurboModelStatus.Foreground = Brushes.MediumAquamarine;
 			RefreshSmallModelUi();
 		}
@@ -701,10 +702,11 @@ public partial class SettingsWindow : Window
 		{
 			TxtTurboModelStatus.Foreground = Brushes.LightSalmon;
 			TxtTurboModelStatus.Text = ex.GetType().Name;
+			SelectModelTierRadio(ResultSettings.LocalModelTier);
 		}
 		finally
 		{
-			BtnDownloadTurbo.IsEnabled = true;
+			SetModelDownloading(false);
 		}
 	}
 
@@ -723,27 +725,66 @@ public partial class SettingsWindow : Window
 		}
 	}
 
+	private void BtnCheckUpdates_Click(object sender, RoutedEventArgs e) => _ = CheckUpdatesAsync(true);
+
+	private void ShowAvailableUpdate(UpdateInfo info)
+	{
+		_pendingUpdate = info;
+		TxtUpdateMsg.Text = string.Format(Loc.Get("upd_available"), info.TagName);
+		BtnUpdateNow.Content = Loc.Get("upd_btn");
+		UpdateBanner.Visibility = Visibility.Visible;
+	}
+
+	private async Task CheckUpdatesAsync(bool manual)
+	{
+		if (!BtnCheckUpdates.IsEnabled) return;
+		BtnCheckUpdates.IsEnabled = false;
+		TxtCheckStatus.Text = manual ? Loc.Get("upd_checking") : "";
+		try
+		{
+			var info = await UpdateService.CheckLatestAsync(reportErrors: true);
+			if (_closed) return;
+			TxtCheckStatus.Text = "";
+			if (info != null) ShowAvailableUpdate(info);
+			else
+			{
+				_pendingUpdate = null;
+				UpdateBanner.Visibility = Visibility.Collapsed;
+				if (manual) TxtCheckStatus.Text = Loc.Get("upd_current");
+			}
+		}
+		catch
+		{
+			if (!_closed && manual) TxtCheckStatus.Text = Loc.Get("upd_error");
+		}
+		finally { BtnCheckUpdates.IsEnabled = true; }
+	}
+
 	private async void BtnUpdateNow_Click(object sender, RoutedEventArgs e)
 	{
 		if (_pendingUpdate == null) return;
 		BtnUpdateNow.IsEnabled = false;
+		BtnUpdateNow.Content = "0%";
+		BtnCheckUpdates.IsEnabled=false;
 		bool relaunch = await UpdateService.DownloadAndApplyUpdateAsync(
 			_pendingUpdate,
-			pct => Dispatcher.BeginInvoke(() => BtnUpdateNow.Content = string.Format(Loc.Get("upd_downloading"), pct)),
+			pct => Dispatcher.BeginInvoke(() => { if (!BtnUpdateNow.IsEnabled) BtnUpdateNow.Content = $"{pct}%"; }),
 			CancellationToken.None);
 		if (relaunch)
 		{
-			DialogResult = false;
+			if (!_closed) DialogResult = false;
 			Application.Current.Shutdown();
 		}
 		else
 		{
 			BtnUpdateNow.Content = Loc.Get("upd_btn");
 			BtnUpdateNow.IsEnabled = true;
+			BtnCheckUpdates.IsEnabled=true;
+			TxtUpdateMsg.Text = Loc.Get("upd_failed");
 		}
 	}
 
-	private AppSettings BuildPreviewSettings()
+	internal AppSettings BuildPreviewSettings()
 	{
 		return new AppSettings
 		{
@@ -758,6 +799,9 @@ public partial class SettingsWindow : Window
 			LocalModelTier = SelectedModelTier,
 			UseSmallWhisperModel = SelectedModelTier == "small",
 			EnableGpuAcceleration = ChkEnableGpu.IsChecked == true,
+			EcoMode = EcoSwitch.IsChecked == true,
+			OfflineTranslation = OfflineSwitch.IsChecked == true,
+			PersonalTerms = TermsBox.Text.Trim(),
 			EnableSentenceStitching = ChkStitch.IsChecked == true,
 			EnableGlassBlur = ChkGlassBlur.IsChecked == true,
 			AutoCheckUpdates = ResultSettings.AutoCheckUpdates,
@@ -822,7 +866,7 @@ public partial class SettingsWindow : Window
 				TxtTestResult.Text=issue;
 				return;
 			}
-			using CancellationTokenSource cts = new CancellationTokenSource(6000);
+			using CancellationTokenSource cts = new CancellationTokenSource(probeCfg.OfflineTranslation ? 30000 : 6000);
 			using TranslatorService tr = new TranslatorService();
 
 			Task<(bool Ok, int LatencyMs, string Info)> trTask = tr.TestTranslateAsync(probeCfg, cts.Token);

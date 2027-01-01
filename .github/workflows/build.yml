@@ -1,0 +1,30 @@
+name: Build SweetVoice
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run Checks
+        run: dotnet run --project Checks/Checks.csproj -c Release
+      - name: Download Embedded Base Whisper Model
+        run: Invoke-WebRequest -Uri "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin?download=true" -OutFile "work/ggml-base-q5_1.bin"
+      - name: Publish Single-File EXE
+        run: dotnet publish work/CanliCeviri.csproj -c Release -r win-x64 --self-contained true -p:SelfContained=true -o publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SweetVoice-win-x64
+          path: publish/SweetVoice.exe
+          retention-days: 14

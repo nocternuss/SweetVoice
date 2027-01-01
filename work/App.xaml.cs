@@ -53,6 +53,11 @@ public partial class App : Application
 
 		try
 		{
+			// Auto-clean stale .previous executable left behind after a direct in-app update
+			if (Environment.ProcessPath is string curExe && File.Exists(curExe + ".previous"))
+			{
+				try { File.Delete(curExe + ".previous"); } catch { }
+			}
 			_wakeEvent = new EventWaitHandle(initialState: false, EventResetMode.AutoReset, WakeEventName);
 			_wakeCts = new CancellationTokenSource();
 			StartWakeListener(_wakeCts.Token);
@@ -154,5 +159,18 @@ public partial class App : Application
 		{
 		}
 		base.OnExit(e);
+		if (UpdateService.RestartPath is string exe)
+		{
+			try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true }); }
+			catch
+			{
+				try
+				{
+					UpdateService.Swap(exe,exe+".previous",exe+"."+Guid.NewGuid().ToString("N")+".failed");
+					System.Diagnostics.Process.Start(exe);
+				}
+				catch { MessageBox.Show(Loc.Get("upd_failed"),"SweetVoice"); }
+			}
+		}
 	}
 }

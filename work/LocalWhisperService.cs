@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -30,19 +31,43 @@ internal static class LocalWhisperService
 	private const string TurboModelUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin?download=true";
 
 	private const long MinValidBaseBytes = 40L * 1024L * 1024L;
-	private const long MinValidSmallBytes = 150L * 1024L * 1024L;
-	private const long MinValidTurboBytes = 450L * 1024L * 1024L;
+	private const long MinValidSmallBytes = 120L * 1024L * 1024L;
+	private const long MinValidTurboBytes = 380L * 1024L * 1024L;
 
 	private static readonly SemaphoreSlim InitGate = new(1, 1);
 	private static readonly SemaphoreSlim InferGate = new(1, 1);
 	private static WhisperFactory? _factory;
 	private static string _loadedTier = "";
 	private static bool _loadedGpu;
+	private static bool _requestedGpu;
+	private static long LastActive;
+	private static readonly Timer IdleTimer=new(_=>ReleaseIdle(),null,30000,30000);
+	private static void ReleaseIdle()
+	{
+		if(Environment.TickCount64-Interlocked.Read(ref LastActive)<90000 || !InitGate.Wait(0))return;
+		try
+		{
+			if(!InferGate.Wait(0))return;
+			try
+			{
+				if(_factory!=null && Environment.TickCount64-Interlocked.Read(ref LastActive)>=90000)
+				{
+					var old=_factory;
+					_factory=null;
+					_loadedTier="";
+					old.Dispose();
+				}
+			}
+			finally { InferGate.Release(); }
+		}
+		catch { }
+		finally { InitGate.Release(); }
+	}
 	private static bool _vcrtPreloaded;
 	private static bool _runtimeConfigured;
 
 	internal static bool PreferGpu { get; set; } = true;
-	internal static bool AllowEnglishMixing { get; set; } = false;
+
 	internal static string PreferredTier { get; set; } = "base"; // base | small | turbo
 	private static int _autoLatinStreak;
 	internal static bool PreferSmallModel
@@ -105,12 +130,18 @@ internal static class LocalWhisperService
 	internal static string ModelPath => Path.Combine(ModelDir, BaseModelFileName);
 	internal static string BundledModelPath => Path.Combine(AppContext.BaseDirectory, "models", BaseModelFileName);
 	internal static string SmallModelPath => Path.Combine(ModelDir, SmallModelFileName);
+	internal static string SmallCompressedPath => SmallModelPath + ".gz";
 	internal static string TurboModelPath => Path.Combine(ModelDir, TurboModelFileName);
+	internal static string TurboCompressedPath => TurboModelPath + ".gz";
 
 	internal static bool HasEmbeddedModel => typeof(LocalWhisperService).Assembly.GetManifestResourceInfo(EmbeddedResourceName) != null;
 	internal static bool HasBundledModel => File.Exists(BundledModelPath) && new FileInfo(BundledModelPath).Length >= MinValidBaseBytes;
-	internal static bool IsSmallModelDownloaded => File.Exists(SmallModelPath) && new FileInfo(SmallModelPath).Length >= MinValidSmallBytes;
-	internal static bool IsTurboModelDownloaded => File.Exists(TurboModelPath) && new FileInfo(TurboModelPath).Length >= MinValidTurboBytes;
+	internal static bool IsSmallModelDownloaded =>
+		(File.Exists(SmallCompressedPath) && new FileInfo(SmallCompressedPath).Length >= MinValidSmallBytes) ||
+		(File.Exists(SmallModelPath) && new FileInfo(SmallModelPath).Length >= MinValidSmallBytes);
+	internal static bool IsTurboModelDownloaded =>
+		(File.Exists(TurboCompressedPath) && new FileInfo(TurboCompressedPath).Length >= MinValidTurboBytes) ||
+		(File.Exists(TurboModelPath) && new FileInfo(TurboModelPath).Length >= MinValidTurboBytes);
 	internal static bool IsModelCached => HasEmbeddedModel || HasBundledModel || IsSmallModelDownloaded || IsTurboModelDownloaded ||
 		(File.Exists(ModelPath) && new FileInfo(ModelPath).Length >= MinValidBaseBytes);
 
@@ -142,9 +173,12 @@ internal static class LocalWhisperService
 			}
 			if (PreferredTier == tier) PreferredTier = "base";
 			if (File.Exists(path)) File.Delete(path);
+			if (File.Exists(path + ".gz")) File.Delete(path + ".gz");
 			string partial = path + ".downloading";
 			if (File.Exists(partial)) File.Delete(partial);
-			return !File.Exists(path);
+			string partialGz = path + ".gz.downloading";
+			if (File.Exists(partialGz)) File.Delete(partialGz);
+			return !File.Exists(path) && !File.Exists(path + ".gz");
 		}
 		catch
 		{
@@ -169,7 +203,9 @@ internal static class LocalWhisperService
 		};
 
 		Directory.CreateDirectory(ModelDir);
-		string tmpPath = dstPath + ".downloading";
+		bool compressOnDisk = tier is "small" or "turbo";
+		string finalPath = compressOnDisk ? (dstPath + ".gz") : dstPath;
+		string tmpPath = finalPath + ".downloading";
 		try
 		{
 			onProgress?.Invoke(0, $"{Loc.Get("lbl_small_downloading")} 0%");
@@ -178,11 +214,12 @@ internal static class LocalWhisperService
 			using HttpResponseMessage resp = await dlHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
 			resp.EnsureSuccessStatusCode();
 			long total = resp.Content.Headers.ContentLength ?? estBytes;
+			long written = 0;
 			await using Stream src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-			await using (FileStream dst = new(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None, 131072, useAsync: true))
+			await using (FileStream rawDst = new(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None, 131072, useAsync: true))
+			await using (Stream dst = compressOnDisk ? new GZipStream(rawDst, CompressionLevel.Optimal, leaveOpen: true) : rawDst)
 			{
 				byte[] buf = new byte[65536];
-				long written = 0;
 				int lastPct = -1;
 				int read;
 				while ((read = await src.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
@@ -197,9 +234,11 @@ internal static class LocalWhisperService
 					}
 				}
 			}
-			if (new FileInfo(tmpPath).Length < minBytes)
+			long onDiskBytes = new FileInfo(tmpPath).Length;
+			if (onDiskBytes < minBytes || (resp.Content.Headers.ContentLength is long expected && expected != written))
 				throw new InvalidDataException($"Downloaded {tier} Whisper model is incomplete.");
-			File.Move(tmpPath, dstPath, overwrite: true);
+			File.Move(tmpPath, finalPath, overwrite: true);
+			if (compressOnDisk && File.Exists(dstPath)) try { File.Delete(dstPath); } catch { }
 			onProgress?.Invoke(100, Loc.Get("lbl_small_ready"));
 			return true;
 		}
@@ -217,7 +256,7 @@ internal static class LocalWhisperService
 			try
 			{
 				ConfigureRuntimeOrder(allowGpu: true);
-				WhisperFactoryOptions opts = new() { UseGpu = true };
+				WhisperFactoryOptions opts = new() { UseGpu = true, UseFlashAttention = true };
 				WhisperFactory gpuFactory = WhisperFactory.FromBuffer(modelBytes, opts);
 				ActiveBackend = RuntimeOptions.LoadedLibrary == RuntimeLibrary.Vulkan ? "Vulkan GPU" : "CPU";
 				return gpuFactory;
@@ -235,6 +274,19 @@ internal static class LocalWhisperService
 		return cpuFactory;
 	}
 
+	internal static async Task<byte[]> ReadModelBytesAsync(string gzPath, string rawPath, CancellationToken ct)
+	{
+		if (File.Exists(gzPath))
+		{
+			await using FileStream fs = new(gzPath, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
+			await using GZipStream gz = new(fs, CompressionMode.Decompress);
+			using MemoryStream ms = new();
+			await gz.CopyToAsync(ms, 131072, ct).ConfigureAwait(false);
+			return ms.ToArray();
+		}
+		return await File.ReadAllBytesAsync(rawPath, ct).ConfigureAwait(false);
+	}
+
 	private static string ResolveEffectiveTier()
 	{
 		if (PreferredTier == "turbo" && IsTurboModelDownloaded) return "turbo";
@@ -246,7 +298,7 @@ internal static class LocalWhisperService
 	{
 		string tierTag = LoadedTier switch
 		{
-			"turbo" => "Turbo",
+			"turbo" => "Ultra",
 			"small" => "Small",
 			_ => "Base"
 		};
@@ -255,16 +307,17 @@ internal static class LocalWhisperService
 
 	internal static async Task<bool> EnsureReadyAsync(Action<string>? onStatus, CancellationToken ct)
 	{
+		Interlocked.Exchange(ref LastActive,Environment.TickCount64);
 		string wantTier = ResolveEffectiveTier();
 		bool wantGpu = PreferGpu && HasVulkanDriver;
-		if (_factory != null && _loadedTier == wantTier && _loadedGpu == wantGpu) return true;
+		if (_factory != null && _loadedTier == wantTier && _requestedGpu == wantGpu) return true;
 
 		await InitGate.WaitAsync(ct).ConfigureAwait(false);
 		try
 		{
 			wantTier = ResolveEffectiveTier();
 			wantGpu = PreferGpu && HasVulkanDriver;
-			if (_factory != null && _loadedTier == wantTier && _loadedGpu == wantGpu) return true;
+			if (_factory != null && _loadedTier == wantTier && _requestedGpu == wantGpu) return true;
 
 			PreloadBundledNativeRuntimes();
 
@@ -280,11 +333,11 @@ internal static class LocalWhisperService
 
 			if (wantTier == "turbo")
 			{
-				modelBytes = await File.ReadAllBytesAsync(TurboModelPath, ct).ConfigureAwait(false);
+				modelBytes = await ReadModelBytesAsync(TurboCompressedPath, TurboModelPath, ct).ConfigureAwait(false);
 			}
 			else if (wantTier == "small")
 			{
-				modelBytes = await File.ReadAllBytesAsync(SmallModelPath, ct).ConfigureAwait(false);
+				modelBytes = await ReadModelBytesAsync(SmallCompressedPath, SmallModelPath, ct).ConfigureAwait(false);
 			}
 			else if (HasBundledModel)
 			{
@@ -309,6 +362,7 @@ internal static class LocalWhisperService
 
 			_factory = await Task.Run(() => CreateFactoryWithGpuFallback(modelBytes, wantGpu), ct).ConfigureAwait(false);
 			_loadedTier = wantTier;
+			_requestedGpu = wantGpu;
 			_loadedGpu = wantGpu && ActiveBackend.Contains("GPU", StringComparison.OrdinalIgnoreCase);
 			onStatus?.Invoke(FormatReadyStatus());
 			return true;
@@ -325,14 +379,13 @@ internal static class LocalWhisperService
 		Action<string>? onStatus,
 		CancellationToken ct,
 		bool isPartial = false,
-		string? customNames = null)
+		string? customNames = null, bool allowEnglishMixing = false, bool eco=false)
 	{
 		if (wav == null || wav.Length <= 44) return ("", "");
 
 		if (isPartial && _factory == null) return ("", "");
 		await EnsureReadyAsync(onStatus, ct).ConfigureAwait(false);
-		WhisperFactory? factory = _factory;
-		if (factory == null) return ("", "");
+		
 
 		int pcmBytes = wav.Length - 44;
 		int sampleCount = pcmBytes / 2;
@@ -361,6 +414,8 @@ internal static class LocalWhisperService
 		try
 		{
 			ct.ThrowIfCancellationRequested();
+			WhisperFactory? factory = _factory;
+			if (factory == null || _loadedTier != ResolveEffectiveTier()) return ("", "");
 			int threads = _loadedGpu ? 4 : Math.Clamp(Environment.ProcessorCount - 2, 4, 8);
 			var builder = factory.CreateBuilder()
 				.WithLanguage(whisperLang)
@@ -369,8 +424,10 @@ internal static class LocalWhisperService
 				.WithNoSpeechThreshold(isPartial ? 0.62f : 0.54f)
 				.WithTemperature(0.0f);
 			if (isPartial) builder.WithSingleSegment();
+			if (eco && sampleCount <= 64000 && lockedIso.Length==2 && _loadedTier=="turbo")
+				builder.WithAudioContextSize(896);
 
-			string prompt = BuildPrompt(lockedIso, customNames);
+			string prompt = BuildPrompt(lockedIso, customNames, allowEnglishMixing);
 			if (prompt.Length > 0) builder.WithPrompt(prompt);
 
 			await using WhisperProcessor processor = builder.Build();
@@ -424,7 +481,7 @@ internal static class LocalWhisperService
 
 			if (lockedIso.Length == 2 && lockedIso != "en")
 			{
-				if (!AllowEnglishMixing)
+				if (!allowEnglishMixing)
 				{
 					detected = lockedIso;
 				}
@@ -439,6 +496,7 @@ internal static class LocalWhisperService
 			{
 				detected = "en";
 			}
+			Interlocked.Exchange(ref LastActive,Environment.TickCount64);
 			return (finalText, detected);
 		}
 		finally
@@ -476,15 +534,15 @@ internal static class LocalWhisperService
 		return nonLatin >= 2 && (latin == 0 || nonLatin * 3 >= latin);
 	}
 
-	private static string BuildPrompt(string lockedIso, string? customNames)
+	private static string BuildPrompt(string lockedIso, string? customNames, bool allowEnglishMixing)
 	{
 		StringBuilder sb = new();
-		if (lockedIso == "fr") sb.Append(AllowEnglishMixing ? "Français naturel et quelques mots d'anglais." : "Français naturel parlé.");
+		if (lockedIso == "fr") sb.Append(allowEnglishMixing ? "Français naturel et quelques mots d'anglais." : "Français naturel parlé.");
 		else if (lockedIso == "en") sb.Append("Natural spoken English.");
-		else if (lockedIso == "tr") sb.Append(AllowEnglishMixing
-			? "Günlük konuşma Türkçesi, argo ve küfürler sansürsüz (ne yapıyorsun, boş ver, siktir git, amına koyayım, hassiktir, kanka, valla, aynen) ve ara sıra İngilizce."
-			: "Günlük konuşma Türkçesi, argo ve küfürler sansürsüz (ne yapıyorsun, boş ver, siktir git, amına koyayım, hassiktir, lan, kanka, valla, aynen).");
-		else if (lockedIso.Length == 2 && AllowEnglishMixing) sb.Append("Natural speech with occasional English terms.");
+		else if (lockedIso == "tr") sb.Append(allowEnglishMixing
+			? "Günlük Türkçe konuşma, argo ve ara sıra İngilizce oyun terimleri."
+			: "Doğal, günlük konuşma Türkçesi.");
+		else if (lockedIso.Length == 2 && allowEnglishMixing) sb.Append("Natural speech with occasional English terms.");
 		if (!string.IsNullOrWhiteSpace(customNames))
 		{
 			var names = customNames.Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

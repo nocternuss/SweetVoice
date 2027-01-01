@@ -37,7 +37,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Probe.pcm" LogicalName="CanliCeviri.Probe.pcm" />
-    <EmbeddedResource Include="ggml-base-q5_1.bin" LogicalName="CanliCeviri.ggml-base-q5_1.bin" Condition="Exists('ggml-base-q5_1.bin') and '$(SelfContained)' == 'true' and '$(PublishSingleFile)' != 'false'" />
+    <EmbeddedResource Include="ggml-base-q5_1.bin" LogicalName="CanliCeviri.ggml-base-q5_1.bin" Condition="'$(Compact)' != 'true' and Exists('ggml-base-q5_1.bin') and '$(SelfContained)' == 'true' and '$(PublishSingleFile)' != 'false'" />
     <None Include="ggml-base-q5_1.bin" Condition="Exists('ggml-base-q5_1.bin') and '$(SelfContained)' == 'true' and '$(PublishSingleFile)' == 'false'">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>models\ggml-base-q5_1.bin</TargetPath>
@@ -57,6 +57,7 @@
       <!-- Keep System.Drawing.Primitives, System.Reflection.Metadata, and System.Private.DataContractSerialization
            because WPF Clipboard / System.Private.Windows.Core directly require them at runtime! -->
       <FilesToBundle Remove="@(FilesToBundle)" Condition="
+        '%(FilesToBundle.Extension)' == '.so' OR
         $([System.String]::Copy('%(FilesToBundle.RelativePath)').Contains('win-arm64')) OR
         $([System.String]::Copy('%(FilesToBundle.RelativePath)').Contains('win-x86')) OR
         $([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('System.Windows.Forms')) OR

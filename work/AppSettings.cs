@@ -8,6 +8,8 @@ namespace CanliCeviri;
 
 public sealed class AppSettings
 {
+	internal AppSettings Copy() => (AppSettings)MemberwiseClone();
+
 	// Main menu opens in English by default; user can switch EN / TR / FR in 1 click
 	public string UiLanguage { get; set; } = "en";
 	public string SourceIso { get; set; } = "auto";
@@ -23,6 +25,9 @@ public sealed class AppSettings
 	public bool OriginalOnTop { get; set; } = true;
 	public bool UseSmallWhisperModel { get; set; }
 	public string LocalModelTier { get; set; } = "base"; // base | small | turbo
+	public bool EcoMode { get; set; } = true;
+	public bool OfflineTranslation { get; set; }
+	public string PersonalTerms { get; set; } = "";
 	public bool EnableGpuAcceleration { get; set; } = true;
 	public bool EnableSentenceStitching { get; set; } = true;
 	public bool EnableGlassBlur { get; set; } = true;
@@ -68,6 +73,7 @@ public sealed class AppSettings
 	/// </summary>
 	public string ResolveEffectiveEngine()
 	{
+		if (OfflineTranslation) return "FreeBuiltIn";
 		if (!string.IsNullOrWhiteSpace(EngineName) &&
 		    !EngineName.Equals("Auto", StringComparison.OrdinalIgnoreCase))
 		{

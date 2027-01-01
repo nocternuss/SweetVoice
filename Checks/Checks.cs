@@ -98,7 +98,7 @@ partial class Checks {
     Check(SlangNaturalizer.PreProcess("C'est chelou, lowkey innit.","fr").Contains("bizarre") && SlangNaturalizer.PreProcess("C'est chelou, lowkey innit.","fr").Contains("honestly"),"universal EN slang inside FR");
     Check(SlangNaturalizer.RestoreCustomNames("Ask lucas today.","Bugün lucas'a sor.",new[]{"Lucas"}).Contains("Lucas"),"custom name restore");
     var fakeRel=UpdateService.ParseReleaseJson("{\"tag_name\":\"v4.1.2\",\"html_url\":\"https://github.com/nocternuss/SweetVoice/releases/tag/v4.1.2\",\"assets\":[{\"name\":\"SweetVoice-v4.1.2-win-x64.zip\",\"browser_download_url\":\"https://github.com/nocternuss/SweetVoice/releases/download/v4.1.2/SweetVoice-v4.1.2-win-x64.zip\",\"size\":110000000}]}",new Version(1,0,0));
-    Check(fakeRel!=null && UpdateService.IsNewerVersion(fakeRel.LatestVersion,new Version(1,0,0)) && fakeRel.AssetUrl!.EndsWith(".zip"),"update service parse");
+    Check(fakeRel!=null && UpdateService.IsNewerVersion(fakeRel.LatestVersion,new Version(1,0,0)) && fakeRel.AssetUrl==null,"update service parse");
     Check(UpdateService.TryParseTagVersion("v1", out var v1Parsed) && v1Parsed==new Version(1,0,0) && !UpdateService.IsNewerVersion(v1Parsed,new Version(1,0,0)),"update service v1 tag");
     Check(!UpdateService.IsNewerVersion(new Version(4,0,0),new Version(4,0,0)),"update service same version");
     Check(new AppSettings().ResolveEffectiveEngine()=="FreeBuiltIn","zero-api default Whisper");
@@ -338,7 +338,7 @@ partial class Checks {
     foreach(var lang in new[]{"en","tr","fr"}){
       cfg.UiLanguage=lang; Loc.Current=lang;
       var settings=new SettingsWindow(cfg,true);
-      Check(settings.Title.Contains("v1") && settings.BtnProbe.Content.ToString().Length>0,"visible version "+lang);
+      Check(settings.Title.Contains("v"+UpdateService.CurrentVersionShort) && settings.BtnProbe.Content.ToString().Length>0,"visible version "+lang);
       Render(settings,"Settings-"+lang,settings.Width,settings.Height);
       settings.SelectTab(2);
       settings.ApiDrawer.Visibility=Visibility.Visible;
@@ -421,6 +421,8 @@ partial class Checks {
     Render(w,"Corrected",630,270);
  }
  [STAThread] static int Main(string[] args){
+    if(args.Contains("--v2")){ Languages(); Turns(); Audio(); SignalTests(); ReplayTests(); V2(); Ultra(); Console.WriteLine($"Checks {count}, failures {fail}");return fail; }
+    if(args.Contains("--ultra")){Ultra();Console.WriteLine($"Checks {count}, failures {fail}");return fail;}
     if(args.Contains("--speed")){Speed().GetAwaiter().GetResult();Console.WriteLine($"Speed {count} failures {fail}");return fail;}
     if(args.Contains("--mix")){MixedLoopback();return fail;}
     if(args.Contains("--recognize")){RecognizeFile();return 0;}

@@ -46,9 +46,24 @@ internal static class SpeechAcousticAnalyzer
 
 		public int AssignSpeaker(VoiceSignature sig, long nowTick)
 		{
-			if (sig.PitchHz <= 0f) return -1;
 			lock (_lock)
 			{
+				if (sig.PitchHz <= 0f)
+				{
+					// A whispered ending may lack F0. Continue only a recent, close timbre match.
+					int match=-1;
+					for(int i=0;i<_clusters.Count;i++)
+					{
+						var c=_clusters[i];
+						if(nowTick-c.LastSeenTick>1400 || Math.Abs(sig.Zcr-c.Zcr)>0.105f)continue;
+						float d=Math.Abs(sig.BandLow-c.BandLow)+Math.Abs(sig.BandLowMid-c.BandLowMid)+
+							Math.Abs(sig.BandHighMid-c.BandHighMid)+Math.Abs(sig.BandPresence-c.BandPresence);
+						if(d>=0.26f)continue;
+						if(match>=0)return -1;
+						match=i;
+					}
+					return match;
+				}
 				if (_clusters.Count > 0 && nowTick - _clusters.Max(c => c.LastSeenTick) > 90_000)
 					_clusters.Clear();
 
@@ -308,7 +323,54 @@ internal static class SpeechAcousticAnalyzer
 			(float)(b4Sum / speechFrames));
 
 		// Require >= 60ms contiguous speech (rejects isolated 20-40ms mechanical keyboard clicks!)
-		return (speechFrames >= 3 && maxContiguous >= 2) || (totalFrames <= 6 && speechFrames >= 2);
+		return speechFrames >= 3 && maxContiguous >= 3;
+	}
+
+	internal static void SuppressClicks(byte[] wav)
+	{
+		if(wav.Length<1004)return;
+		var pcm=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,short>(wav.AsSpan(44));
+		// 5 ms impulses surrounded by two quiet frames. Preserve sustained consonants.
+		int blocks=pcm.Length/80;
+		var peaks=new int[blocks];
+		for(int j=0;j<blocks*80;j++) peaks[j/80]=Math.Max(peaks[j/80],Math.Abs((int)pcm[j]));
+		for(int i=2;i<blocks-2;i++)
+		{
+			int before=Math.Max(peaks[i-1],peaks[i-2]),after=Math.Max(peaks[i+1],peaks[i+2]);
+			if(peaks[i]<Math.Max(900,12*Math.Max(before,after)))continue;
+			for(int k=0;k<80;k++)pcm[i*80+k]=(short)(pcm[i*80+k]/12);
+		}
+	}
+
+	internal static bool LiftQuietVoice(byte[] wav)
+	{
+		// 16 kHz PCM16. Require several speech-like frames above the background.
+		if(wav.Length < 44+640*6)return false;
+		var pcm=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,short>(wav.AsSpan(44));
+		float min=1, max=0;
+		int active=0, peak=0;
+		for(int pos=0;pos+320<=pcm.Length;pos+=320)
+		{
+			double energy=0;
+			int crossings=0;
+			for(int j=pos;j<pos+320;j++)
+			{
+				int x=pcm[j];
+				peak=Math.Max(peak,Math.Abs(x));
+				energy+=(double)x*x;
+				if(j>pos && (pcm[j-1]^x)<0)crossings++;
+			}
+			float rms=(float)Math.Sqrt(energy/320)/32768f;
+			if(rms>0.035f)return false;
+			min=Math.Min(min,rms);
+			max=Math.Max(max,rms);
+			if(rms>=0.0007f && crossings is >=4 and <=130)active++;
+		}
+		if(active<4 || max<Math.Max(0.001f,min*2.5f))return false;
+		float gain=Math.Min(5f,Math.Min(0.035f/max,28000f/peak));
+		if(gain<1.1f)return false;
+		for(int i=0;i<pcm.Length;i++)pcm[i]=(short)(pcm[i]*gain);
+		return true;
 	}
 
 	private static float EstimateFramePitchHz(float[] frame)

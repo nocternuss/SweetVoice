@@ -36,7 +36,7 @@
                 </Canvas>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Name="TxtHeaderTitle" Text="SweetVoice" Foreground="#F4F6FA" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Name="TxtHeaderSub" Text="v1.1 · Local AI" Foreground="#6B7486" FontSize="10" Margin="0,-1,0,0" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Name="TxtHeaderSub" Text="v1 · Local AI" Foreground="#6B7486" FontSize="10" Margin="0,-1,0,0" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
               </StackPanel>
             </Grid>
@@ -71,6 +71,8 @@
 
             <!-- Sidebar Bottom: UI Language + Hotkeys -->
             <StackPanel Grid.Row="2" Margin="12,0,12,14">
+              <Button Name="BtnCheckUpdates" Style="{StaticResource MonoPrimaryButton}" Height="29" Padding="4,0" FontSize="11" Background="#20384A" Foreground="#BAE6FD" Click="BtnCheckUpdates_Click" />
+              <TextBlock Name="TxtCheckStatus" Foreground="#BAC9DA" Margin="0,4,0,7" FontSize="10.5" TextAlignment="Center" TextWrapping="Wrap" />
               <Border Background="#12151D" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="7" Padding="2" Margin="0,0,0,8">
                 <UniformGrid Columns="3">
                   <RadioButton Name="RbUiEn" Content="EN" GroupName="UiLang" Style="{StaticResource MonoSegmentRadio}" Height="22" FontSize="10" Checked="UiLang_Changed" />
@@ -310,6 +312,23 @@
                   <CheckBox Name="ChkStitch" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
 
+                <Grid Margin="0,0,0,10">
+                  <TextBlock Name="EcoLabel" Foreground="#CBD5E1" FontSize="12" VerticalAlignment="Center"/>
+                  <CheckBox Name="EcoSwitch" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right"/>
+                </Grid>
+                <Border Background="#101720" Padding="12" CornerRadius="10" Margin="0,0,0,14">
+                  <StackPanel>
+                    <Grid>
+                      <TextBlock Name="OfflineLabel" Foreground="#E2E8F0" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      <CheckBox Name="OfflineSwitch" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" Click="Offline_Click"/>
+                    </Grid>
+                    <TextBlock Name="OfflineHint" TextWrapping="Wrap" FontSize="11" Foreground="#A1B3C9" Margin="0,7,0,8"/>
+                    <StackPanel Orientation="Horizontal">
+                      <Button Name="PullModel" Style="{StaticResource MonoSecondaryButton}" Height="27" FontSize="11" Click="Pull_Click"/>
+                      <TextBlock Name="PullStatus" Margin="10,0,0,0" Foreground="#7DD3FC" FontSize="11" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
                 <!-- 3-Tier Local Whisper AI Model Manager (Base / Small / Large v3 Turbo + 1-Click Delete) -->
                 <TextBlock Name="LblModelTierHeader" Text="LOCAL WHISPER AI MODEL" Style="{StaticResource EyebrowLabel}" />
                 <Border Background="#0E1117" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,12">
@@ -415,6 +434,9 @@
 
               <!-- TAB 4: VOCABULARY (Language Reactor style saved word bank + Anki export) -->
               <StackPanel Name="PanelVocab" Visibility="Collapsed">
+                <TextBlock Name="TermsLabel" Style="{StaticResource EyebrowLabel}"/>
+                <TextBlock Name="TermsHint" Foreground="#A1B3C9" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <TextBox Name="TermsBox" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="98" MaxLength="5000" Background="#121923" Foreground="#E2E8F0" CaretBrush="#7DD3FC" BorderBrush="#394859" Padding="8" Margin="0,0,0,18"/>
                 <Grid Margin="0,0,0,12">
                   <TextBlock Name="TxtVocabCount" Text="0 words" Foreground="#8F98AA" FontSize="11.5" VerticalAlignment="Center" />
                   <Button Name="BtnExportAnki" Content="Export Anki (.csv)" Style="{StaticResource MonoSecondaryButton}" Height="26" Padding="12,0" HorizontalAlignment="Right" Click="BtnExportAnki_Click" />

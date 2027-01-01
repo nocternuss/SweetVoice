@@ -10,23 +10,22 @@ Speech recognition runs locally on your **GPU (Vulkan — NVIDIA, AMD, or Intel)
 
 Download **`SweetVoice.exe`** from the [latest release](https://github.com/nocternuss/SweetVoice/releases/latest) and run it directly on Windows 10 or 11 (x64).
 
-> **Windows SmartScreen note:** SweetVoice is an open-source build without a paid code-signing certificate, so Windows Defender SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**, verify `SHA256.txt`, or build from source below.
+> **Windows SmartScreen / Smart App Control note:** SweetVoice is an open-source build currently awaiting code-signing approval. On Windows 11 with Smart App Control enabled or SmartScreen, verify `SHA256.txt` or build from source below.
 
-> **Why is `SweetVoice.exe` ~149 MB?**
+> **Why is `SweetVoice.exe` ~125 MB?**
 > Everything is packed into one standalone file so it runs on a fresh PC with zero setup:
 > - `~57 MB` — quantized Whisper AI model (`ggml-base-q5_1.bin`)
 > - `~50 MB` — self-contained .NET 10 + WPF runtime
-> - `~42 MB` — `whisper.cpp` Vulkan GPU + CPU engines and VC++ runtime DLLs
+> - `~18 MB` — `whisper.cpp` Vulkan GPU + CPU engines and VC++ runtime DLLs
 
 ## What it does
 
-- **Vulkan GPU acceleration + 3 local model tiers:** automatically runs Whisper on NVIDIA, AMD, or Intel GPUs (with automatic CPU fallback). Switch between built-in **Base (57 MB)**, **Small (181 MB)**, or **Large v3 Turbo (547 MB, GPU)** inside Settings — with 1-click download and 1-click delete.
-- **Zero-jump live streaming (`LocalAgreement-2`):** stabilizes rolling partial words so captions glide forward without flickering backwards.
-- **Smart sentence stitching:** merges mid-sentence pauses from the same speaker into one natural, fluent translation instead of two broken fragments.
-- **Multi-speaker audio & 6D voice fingerprinting:** 110–3600 Hz speech-band VAD skips explosions, bass thumps, and keyboard clicks; RMS-blended AGC protects quiet voices; 6D pitch + formant clustering separates speakers (`S1`–`S4`) even offline.
-- **Dual-channel capture (System + Mic) with echo suppression:** translate Discord, Zoom, Meet, a browser, or a game AND your own mic (`You` label) together, with rolling acoustic bleed gating and lexical echo filtering.
-- **Windows 11 Acrylic glass & quick presets:** hardware-composited DWM Acrylic blur, smooth row entrance animations, 1-click app-audio lock (lock directly onto Discord or a browser), and built-in presets (*Gaming / Discord*, *YouTube / Media*, *Meeting / Call*).
-- **Click-a-word dictionary, Anki export, Quick Reply & Meeting Brief:** click any word in the original line for an instant popup + save to Vocabulary (`.csv` Anki export), reply in your language with auto-clipboard copy, or generate a structured meeting brief offline.
+- **Vulkan GPU acceleration + Low-GPU Eco mode + 3 local model tiers:** runs Whisper on NVIDIA, AMD, or Intel GPUs (with automatic CPU fallback and 90-second idle VRAM release). Switch between built-in **Base (57 MB)**, compressed **Small (~157 MB)**, or compressed **Large v3 Turbo (~473 MB, GPU)** with 1-click download and 1-click delete.
+- **Strict language lock + optional `+EN` toggle:** locks tightly onto the selected language (no cross-language drift), with a 1-click toggle to also understand mixed English words.
+- **16-sentence conversation memory & personal glossary:** keeps rolling context across turns, supports custom word overrides (`[fr>tr] term = translation`), and handles everyday spoken Turkish, French, and English slang & profanity naturally without censorship.
+- **Zero-jump live streaming (`LocalAgreement-2`) & smart sentence stitching:** stabilizes live words without flickering backwards and merges short mid-sentence pauses into one fluent line.
+- **Multi-speaker audio & dual-channel capture (System + Mic):** click suppression, quiet-voice lift, 110–3600 Hz speech-band VAD, 6D speaker clustering (`S1`–`S4`), and dual-mic acoustic bleed + lexical echo filtering.
+- **Windows 11 Acrylic glass, quick presets & productivity tools:** native DWM Acrylic blur, smooth row animations, 1-click app-audio lock, click-a-word dictionary with Anki `.csv` export, quick-reply bar, one-click meeting brief, optional offline translation via local Ollama (`gemma3:4b`), and direct in-app SHA-256 verified auto-updates.
 
 <p align="center">
   <img src="docs/settings.png" alt="Engines & Local AI Models" width="660" />
@@ -44,9 +43,9 @@ Download **`SweetVoice.exe`** from the [latest release](https://github.com/nocte
 | `F9` | Pause / resume |
 | `F10` | Toggle click-through lock |
 
-## Optional cloud engines
+## Optional cloud & offline engines
 
-Local Whisper runs completely free and offline. If you want cloud streaming or LLM refinement, open **Engines & AI → Pro / Cloud Speed Boost** and add a key for Deepgram Nova-3, Soniox Realtime, Groq, DeepL, or Gemini. Keys are encrypted locally with Windows DPAPI (`%APPDATA%\SweetVoice\settings.json`).
+Local Whisper runs completely free and offline. Open **Engines & AI** to enable local offline translation via Ollama (`gemma3:4b`), or add an optional cloud key for Deepgram Nova-3, Soniox Realtime, Groq, DeepL, or Gemini (encrypted locally with Windows DPAPI).
 
 ## Building from source
 
@@ -59,3 +58,5 @@ dotnet run --project Checks/Checks.csproj -c Release
 # Build a single-file executable (place ggml-base-q5_1.bin in work/ to embed it)
 dotnet publish work/CanliCeviri.csproj -c Release -r win-x64 --self-contained true -p:SelfContained=true -o publish
 ```
+
+Released under the [MIT License](LICENSE). See [SECURITY.md](SECURITY.md) for code signing & security details.

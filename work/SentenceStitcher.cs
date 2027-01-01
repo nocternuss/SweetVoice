@@ -24,7 +24,7 @@ internal sealed class SentenceStitcher
 		"est", "sont", "vais", "va", "faut", "vraiment", "genre", "coup",
 		// Turkish
 		"ve", "veya", "ama", "fakat", "ancak", "çünkü", "ki", "için", "ile", "gibi", "kadar",
-		"bir", "bu", "şu", "o", "eğer", "diye", "yani", "aslında",
+		"bir", "bu", "şu", "o", "eğer", "diye", "yani", "aslında", "rağmen", "çünkü", "şayet", "bence", "mesela", "sanırım", "hem", "belki", "quand", "puisque", "lorsque", "même", "although", "unless", "despite",
 		// German & Spanish
 		"und", "oder", "aber", "weil", "dass", "wenn", "mit", "für", "der", "die", "das",
 		"y", "pero", "porque", "que", "cuando", "si", "para", "con", "el", "la", "los", "las"
@@ -54,14 +54,15 @@ internal sealed class SentenceStitcher
 		string s = (text ?? "").Trim();
 		if (s.Length == 0 || s.Length >= 135) return false;
 		char last = s[^1];
-		if (last is '.' or '!' or '?' or '。' or '！' or '？') return false;
+		if (last is '!' or '?' or '。' or '！' or '？') return false;
+		if(last=='.')return DanglingTailWords.Contains(s.TrimEnd('.').Split(' ')[^1]);
 		if (last is ',' or ';' or ':' or '—' or '-') return true;
 
 		string[] words = s.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 		if (words.Length == 0) return false;
 		string tail = words[^1].Trim('.', ',', '!', '?', ';', ':', '…', '"', '\'', '’');
 		if (DanglingTailWords.Contains(tail)) return true;
-		return words.Length <= 3;
+		return words.Length <= 3 && !new[]{"evet","hayır","tamam","dur","gel","gelme","yes","no","ok","okay","stop","oui","non","merci","salut"}.Contains(tail,StringComparer.OrdinalIgnoreCase);
 	}
 
 	/// <summary>
@@ -91,7 +92,9 @@ internal sealed class SentenceStitcher
 				_lastText.Length > 0 && (_lastText.Length + clean.Length) <= 195 &&
 				IsLikelyIncompleteClause(_lastText))
 			{
-				string merged = _lastText.TrimEnd() + " " + clean;
+				string head=_lastText.TrimEnd().TrimEnd('.', '…');
+				string tail=SpeechAcousticAnalyzer.DeduplicateOverlap(head,clean);
+				string merged = Conversation.Repair((head + " " + tail).Trim(),lang??"");
 				_lastText = merged;
 				_lastTick = nowTick;
 				if (!string.IsNullOrEmpty(lang)) _lastLang = lang;

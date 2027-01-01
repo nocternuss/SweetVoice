@@ -57,6 +57,14 @@ public sealed partial class TranslationEngine : IDisposable
 	private int _lastPartialBytes;
 	private byte[]? _overlapTail;
 	private string _lastWhisperTranscript = "";
+	private long _lastWhisperTick;
+	private int _lastVoiceId=-1;
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<int,object> _revisions=new();
+
+	internal void SetReplyTarget(string iso)
+	{
+		if (iso.Length == 2 && iso != _cfg.SourceIso) _cfg.TargetIso = iso;
+	}
 	private readonly SpeechAcousticAnalyzer.SpeakerClusterState _localSpeakers = new();
 	private readonly SpeechAcousticAnalyzer.LocalAgreementStabilizer _partialStabilizer = new();
 	private readonly SentenceStitcher _stitcher = new();
@@ -87,6 +95,12 @@ public sealed partial class TranslationEngine : IDisposable
 				_vadBuf.SetLength(0); _vadInSpeech=false;
 				_lastSpeechUtc=DateTime.MinValue; _hasRecentSpeech=false;
 				_voiceBytes=_silenceBytes=0;
+				_lastWhisperTranscript="";
+				_overlapTail=null;
+				_partialUttId=_lastPartialBytes=0;
+				_stitcher.Reset();
+				_revisions.Clear();
+				lock (_partialLock) _pendingWhisperPartial=null;
 				if(_pcmChannel!=null) while(_pcmChannel.Reader.TryRead(out _)) { }
 			}
 		}
@@ -129,7 +143,7 @@ public sealed partial class TranslationEngine : IDisposable
 		Stop();
 		_cfg = cfg;
 		LocalWhisperService.PreferGpu = cfg.EnableGpuAcceleration;
-		LocalWhisperService.AllowEnglishMixing = cfg.AllowEnglishMixing;
+		
 		LocalWhisperService.ResetSessionBias();
 		LocalWhisperService.PreferredTier = string.IsNullOrWhiteSpace(cfg.LocalModelTier)
 			? (cfg.UseSmallWhisperModel ? "small" : "base")
@@ -142,7 +156,7 @@ public sealed partial class TranslationEngine : IDisposable
 		_running = true;
 		_paused = paused;
 		_hasRecentSpeech = false;
-		while (_chunkUttIds.TryDequeue(out _)) { }
+		_revisions.Clear();
 		lock (_partialLock) { _pendingWhisperPartial = null; }
 		_cts = new CancellationTokenSource();
 		CancellationToken ct = _cts.Token;
@@ -322,6 +336,8 @@ public sealed partial class TranslationEngine : IDisposable
 
 	private void DispatchFinalTranslation(int uttId,int speakerId,string langHint,string originalText,CancellationToken ct)
 	{
+		object revision=new();
+		_revisions[uttId]=revision;
 		string src=langHint.Length==2 ? langHint : ResolveLanguage(originalText,langHint,.85), tgt=_cfg.TargetIso;
 		Task<TranslationResult>? reuse=null;
 		lock(_interimLock)
@@ -342,18 +358,29 @@ public sealed partial class TranslationEngine : IDisposable
 			}
 		}
 		OnSubtitle?.Invoke(new SubtitleUpdate { UttId=uttId, SpeakerId=speakerId, DetectedLang=src, OriginalText=originalText });
-		_=Complete();
+		_=CompleteAndForget();
+		async Task CompleteAndForget()
+		{
+			try { await Complete().ConfigureAwait(false); }
+			finally { _revisions.TryRemove(new System.Collections.Generic.KeyValuePair<int,object>(uttId,revision)); }
+		}
 
 		async Task Complete()
 		{
 			TranslationResult r=new("",src,false,0);
-			void Publish(bool final) => OnSubtitle?.Invoke(new SubtitleUpdate {
+			void Publish(bool final) {
+				if (!_revisions.TryGetValue(uttId,out var latest) || !ReferenceEquals(latest,revision) || ct.IsCancellationRequested) return;
+				OnSubtitle?.Invoke(new SubtitleUpdate {
 				UttId=uttId, SpeakerId=speakerId, OriginalText=originalText, IsFinal=final,
-				DetectedLang=src=="auto"?r.DetectedLang:src, TranslatedText=r.Success?r.TranslatedText:"", LatencyMs=r.ElapsedMs });
+				DetectedLang=src=="auto"?r.DetectedLang:src, TranslatedText=r.Success?r.TranslatedText:"", LatencyMs=r.ElapsedMs }); }
 			try
 			{
 				if(ct.IsCancellationRequested) return;
-				if(_translator.HasPremiumCloudAi)
+				if(_cfg.OfflineTranslation)
+				{
+					r=await _translator.TranslateAsync(originalText,src,tgt,true,ct,src).ConfigureAwait(false);
+				}
+				else if(_translator.HasPremiumCloudAi)
 				{
 					// Start refinement at the final transcript, even if a draft is still pending.
 					// The first good response can be rendered while a higher quality one finishes.
@@ -388,7 +415,7 @@ public sealed partial class TranslationEngine : IDisposable
 			catch(OperationCanceledException) when(ct.IsCancellationRequested) { return; }
 			catch(Exception) { }
 			if(ct.IsCancellationRequested) return;
-			if(!r.Success) OnStatus?.Invoke(Loc.Get("mt_error"),true);
+			if(!r.Success) OnStatus?.Invoke(Loc.Get(_cfg.OfflineTranslation?"offline_error":"mt_error"),true);
 			Publish(true);
 		}
 	}
@@ -397,7 +424,7 @@ public sealed partial class TranslationEngine : IDisposable
 	// (avoids short 1-syllable keyterms that can hijack proper names or fast French syllables!)
 	private static readonly string[] FrKeyterms =
 	{
-		"ta gueule", "ferme ta gueule", "wesh", "frérot", "chelou", "vénère", "balek"
+		"ta gueule", "ferme ta gueule", "wesh", "frérot", "chelou", "vénère", "balek", "ça dit quoi", "y a quoi", "le seum", "laisse béton"
 	};
 
 	private static readonly string[] EnKeyterms =
@@ -434,6 +461,9 @@ public sealed partial class TranslationEngine : IDisposable
 			{
 				foreach (string k in FrKeyterms) sb.Append("&keyterm=").Append(Uri.EscapeDataString(k));
 			}
+			if(norm=="tr" && !useMultiHint)
+				foreach(string k in new[]{"sesim geliyor mu","sesin kesiliyor","ne yapıyorsun","boş ver","kanka","duyamıyorum"})
+					sb.Append("&keyterm=").Append(Uri.EscapeDataString(k));
 			foreach (string name in SlangNaturalizer.ParseCustomNames(customNames))
 			{
 				sb.Append("&keyterm=").Append(Uri.EscapeDataString(name));
@@ -620,7 +650,7 @@ public sealed partial class TranslationEngine : IDisposable
 				_overlapTail = null;
 			}
 			byte[] wav = WrapWav(raw);
-			if (_activeEngine == "FreeBuiltIn") _chunkUttIds.Enqueue(reuseUtt);
+			if (_activeEngine == "FreeBuiltIn") _chunkUttIds.Add(wav,new ChunkId(reuseUtt));
 			_pcmChannel?.Writer.TryWrite(wav);
 		}
 		else
@@ -634,7 +664,8 @@ public sealed partial class TranslationEngine : IDisposable
 		_voiceBytes=_silenceBytes=0;
 	}
 
-	private readonly System.Collections.Concurrent.ConcurrentQueue<int> _chunkUttIds = new();
+	private sealed record ChunkId(int Id);
+	private readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[],ChunkId> _chunkUttIds = new();
 
 	private void HandleVadChunk(byte[] pcm16k, float rms)
 	{
@@ -685,7 +716,7 @@ public sealed partial class TranslationEngine : IDisposable
 			bool gpuFast = LocalWhisperService.HasVulkanDriver && _cfg.EnableGpuAcceleration;
 			int minPartialBytes = gpuFast ? 22400 : 35200;
 			int stepPartialBytes = gpuFast ? 17600 : 25600;
-			if (_activeEngine == "FreeBuiltIn" && _partialUttId > 0 && _vadBuf.Length >= minPartialBytes && (_vadBuf.Length - _lastPartialBytes) >= stepPartialBytes && _vadBuf.Length < 72000)
+			if (!_cfg.EcoMode && _activeEngine == "FreeBuiltIn" && _partialUttId > 0 && _vadBuf.Length >= minPartialBytes && (_vadBuf.Length - _lastPartialBytes) >= stepPartialBytes && _vadBuf.Length < 72000)
 			{
 				_lastPartialBytes = (int)_vadBuf.Length;
 				byte[] snap = WrapWav(_vadBuf.ToArray());
@@ -693,11 +724,11 @@ public sealed partial class TranslationEngine : IDisposable
 				try { _partialSignal.Release(); } catch (SemaphoreFullException) { } catch (ObjectDisposedException) { }
 			}
 			// 32 PCM bytes per millisecond. Prefer a short gap to a mid-word cut; cap nonstop speech at 2.4s for local Whisper.
-			int maxChunkBytes = _activeEngine == "FreeBuiltIn" ? 76800 : 96000;
+			int maxChunkBytes = _activeEngine == "FreeBuiltIn" ? (_cfg.EcoMode ? 108800 : 76800) : 96000;
 			bool hitCap = _vadBuf.Length >= maxChunkBytes;
-			if(_silenceBytes>=10240 || (_voiceBytes>=12800 && _silenceBytes>=7680)
-				|| (_vadBuf.Length>=41600 && _silenceBytes>=5120) || (_vadBuf.Length>=64000 && _silenceBytes>=2880)
-				|| hitCap) EndChunk(keepOverlap: hitCap);
+			int gap = _cfg.EcoMode && _activeEngine=="FreeBuiltIn" ? 10240 :
+				_vadBuf.Length>=64000 ? 2880 : _vadBuf.Length>=41600 ? 5120 : _voiceBytes>=12800 ? 7680 : 10240;
+			if (_silenceBytes>=gap || hitCap) EndChunk(keepOverlap: hitCap);
 		}
 	}
 
@@ -1496,8 +1527,8 @@ public sealed partial class TranslationEngine : IDisposable
 		List<Task> inflight = new List<Task>();
 		ChannelReader<byte[]> reader = _pcmChannel.Reader;
 
-		// Pre-download / warm built-in Whisper AI immediately on start so first spoken line is instant!
-		if (mode == "FreeBuiltIn")
+		// Eco defers model allocation until a speech segment passes the acoustic filter.
+		if (mode == "FreeBuiltIn" && (!_cfg.EcoMode || (!_cfg.OfflineTranslation && !LocalWhisperService.IsTierDownloaded(_cfg.LocalModelTier))))
 		{
 			_ = Task.Run(async () =>
 			{
@@ -1512,7 +1543,7 @@ public sealed partial class TranslationEngine : IDisposable
 					if (!ct.IsCancellationRequested) OnStatus?.Invoke($"{Loc.Get("whisper_dl_err")} ({ex.GetType().Name})", true);
 				}
 			}, ct);
-			_ = Task.Run(() => RunWhisperPartialLoopAsync(ct), ct);
+			if(!_cfg.EcoMode) _ = Task.Run(() => RunWhisperPartialLoopAsync(ct), ct);
 		}
 
 		try
@@ -1529,8 +1560,8 @@ public sealed partial class TranslationEngine : IDisposable
 					break;
 				}
 
-				int uttId = (mode == "FreeBuiltIn" && _chunkUttIds.TryDequeue(out int queuedUtt))
-					? queuedUtt
+				int uttId = (mode == "FreeBuiltIn" && _chunkUttIds.TryGetValue(wav,out var queuedUtt))
+					? queuedUtt.Id
 					: Interlocked.Increment(ref _uttCounter);
 				try
 				{
@@ -1581,7 +1612,8 @@ public sealed partial class TranslationEngine : IDisposable
 		string t = text.Trim();
 		if (t.Length <= 1) return true;
 		string lower = t.ToLowerInvariant().Trim('.', '!', '?', ' ', '…');
-		if (lower.Length == 0) return true;
+		if (lower.Length == 0 || !lower.Any(char.IsLetterOrDigit)) return true;
+		if (lower is "izlediğiniz için teşekkürler" or "izlediğiniz için teşekkür ederim" or "altyazı m.k" or "abone olmayı unutmayın" or "merci d’avoir regardé cette vidéo" or "thank you for watching this video") return true;
 		foreach (string h in WhisperHallucinations)
 		{
 			if (lower == h || lower.StartsWith("subtitles by") || lower.StartsWith("sous-titres"))
@@ -1770,7 +1802,7 @@ public sealed partial class TranslationEngine : IDisposable
 				try
 				{
 					var (transcript, whisperLang) = await LocalWhisperService.TranscribeWavAsync(
-						job.Value.Wav, _cfg.SourceIso, null, ct, isPartial: true, customNames: _cfg.CustomNames).ConfigureAwait(false);
+						job.Value.Wav, _cfg.SourceIso, null, ct, isPartial: true, customNames: _cfg.CustomNames, allowEnglishMixing: _cfg.AllowEnglishMixing, eco:_cfg.EcoMode).ConfigureAwait(false);
 					if (string.IsNullOrWhiteSpace(transcript) || IsHallucination(transcript) || _paused || ct.IsCancellationRequested)
 						continue;
 					string stabilized = _partialStabilizer.Stabilize(job.Value.UttId, transcript);
@@ -1796,6 +1828,9 @@ public sealed partial class TranslationEngine : IDisposable
 	private async Task ProcessFreeWavAsync(byte[] wav, int uttId, CancellationToken ct)
 	{
 		// Skip pure explosions, bass thumps, mechanical clicks, and static before waking Whisper!
+		if(_cfg.OfflineTranslation && !LocalWhisperService.IsTierDownloaded(_cfg.LocalModelTier)) { OnStatus?.Invoke(Loc.Get("offline_whisper"),true); return; }
+		SpeechAcousticAnalyzer.SuppressClicks(wav);
+		if (_cfg.WhisperBoost) SpeechAcousticAnalyzer.LiftQuietVoice(wav);
 		if (!SpeechAcousticAnalyzer.AnalyzeSpeech(wav, out var voiceSig))
 			return;
 
@@ -1807,12 +1842,17 @@ public sealed partial class TranslationEngine : IDisposable
 			msg => OnStatus?.Invoke(msg, false),
 			ct,
 			isPartial: false,
-			customNames: _cfg.CustomNames).ConfigureAwait(false);
+			customNames: _cfg.CustomNames, allowEnglishMixing: _cfg.AllowEnglishMixing, eco:_cfg.EcoMode).ConfigureAwait(false);
 
 		if (!string.IsNullOrWhiteSpace(transcript) && !IsHallucination(transcript))
 		{
 			ct.ThrowIfCancellationRequested();
-			string deduped = SpeechAcousticAnalyzer.DeduplicateOverlap(_lastWhisperTranscript, transcript);
+			long now = Environment.TickCount64;
+			transcript = Conversation.Repair(transcript,whisperLang);
+			string deduped = speakerId==_lastVoiceId && now - _lastWhisperTick < 1800
+				? SpeechAcousticAnalyzer.DeduplicateOverlap(_lastWhisperTranscript, transcript) : transcript;
+			_lastWhisperTick = now;
+			_lastVoiceId = speakerId;
 			_lastWhisperTranscript = transcript;
 			if (string.IsNullOrWhiteSpace(deduped)) return;
 
@@ -1878,7 +1918,7 @@ public sealed partial class TranslationEngine : IDisposable
 		StreamReady=false;
 		Interlocked.Exchange(ref _vadWatch,null)?.Dispose();
 		_hasRecentSpeech = false;
-		while (_chunkUttIds.TryDequeue(out _)) { }
+		_revisions.Clear();
 		lock (_partialLock) { _pendingWhisperPartial = null; }
 		lock (_interimLock)
 		{

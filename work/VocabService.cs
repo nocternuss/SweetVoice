@@ -22,6 +22,15 @@ public static class VocabService
 
 	internal static string VocabPath => Path.Combine(AppSettings.SettingsDir, "vocab.json");
 
+	internal static string? Match(string word,string src,string tgt)
+	{
+		lock(Gate)
+		{
+			if(_cache==null) LoadAll();
+			return _cache?.FirstOrDefault(v=>v.SourceLang==src && v.TargetLang==tgt && v.Word.Equals(word.TrimEnd('!','?','.'),StringComparison.OrdinalIgnoreCase))?.Translation;
+		}
+	}
+
 	public static List<VocabEntry> LoadAll()
 	{
 		lock (Gate)

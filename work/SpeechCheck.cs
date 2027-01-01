@@ -12,7 +12,8 @@ internal static class SpeechCheck
     {
         switch(cfg.ResolveEffectiveEngine()){
             case "FreeBuiltIn":
-                // Built-in local Whisper AI works on every Windows 10/11 PC with zero API keys or speech packs!
+                if(cfg.OfflineTranslation && !LocalWhisperService.IsTierDownloaded(cfg.LocalModelTier))
+                    return Loc.Get("offline_whisper");
                 return null;
             case "DeepgramNova3" when string.IsNullOrWhiteSpace(cfg.DeepgramKeyOrUrl):
             case "SonioxRealtime" when string.IsNullOrWhiteSpace(cfg.SonioxKey):
@@ -25,11 +26,8 @@ internal static class SpeechCheck
     // Invoked only by the explicit speech-test button. No live audio source attached.
     internal static async Task<(bool ok,string message)> Run(AppSettings settings,CancellationToken cancel,TranslatorService? testTransport=null)
     {
-        var cfg=new AppSettings {
-            SourceIso="en",TargetIso=settings.TargetIso,EngineName=settings.EngineName,
-            SonioxKey=settings.SonioxKey,DeepgramKeyOrUrl=settings.DeepgramKeyOrUrl,
-            DeepLKey=settings.DeepLKey,GroqKey=settings.GroqKey,GeminiKey=settings.GeminiKey
-        };
+        var cfg=settings.Copy();
+        cfg.SourceIso="en";
         if(cfg.TargetIso=="en") return(false,Loc.Get("probe_en"));
         if(ConfigurationIssue(cfg) is string issue)return(false,issue);
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(cancel);

@@ -64,6 +64,7 @@ internal static class SummaryService
 		if (transcript.Length > 14000) transcript = transcript[^14000..];
 		string outLang = cfg.UiLanguage switch { "tr" => "Turkish", "fr" => "French", _ => "English" };
 
+		if(cfg.OfflineTranslation)return (BuildLocalBrief(rows,cfg.UiLanguage),false);
 		string groqKey = (cfg.GroqKey ?? "").Trim();
 		string geminiKey = (cfg.GeminiKey ?? "").Trim();
 

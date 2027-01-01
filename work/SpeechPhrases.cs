@@ -58,8 +58,30 @@ internal static class SpeechPhrases
     }
 
     private const string Tables="""
-Beni duyabiliyor musun?/Sesim geliyor mu?|Can you hear me?/Do you hear me?|Tu m'entends ?/Est-ce que tu m'entends ?/Tu peux m'entendre ?|Hörst du mich?/Kannst du mich hören?|¿Me escuchas?/¿Puedes oírme?|Ты меня слышишь?
-Seni duyamıyorum|I can't hear you/I cannot hear you|Je ne t'entends pas/Je t'entends pas|Ich kann dich nicht hören|No te oigo/No te escucho|Я тебя не слышу
+Naber kanka?/N'aber kanka?/Nasılsın kardeşim?|What's up bro?/What's good bro?/Wassup bro?|Wesh frérot ça dit quoi ?/Wesh frérot, ça dit quoi ?/Ça dit quoi frérot ?/Wesh mon gars
+Sorun yok kanka|No worries bro/You're good bro|T'inquiète frérot/T'inquiète pas mon gars/Tranquille chef
+Beni mi trollüyorsun?/Benimle dalga mı geçiyorsun?|Are you messing with me?/Are you trolling me?|Tu te fous de moi ?/Tu te paies ma tête ?
+Sikimde bile değil/Umurumda bile değil lan|I don't give a fuck|J'en ai rien à foutre/J'en ai rien à battre/Je m'en bats les couilles
+Harbi ciddi misin sen?/Harbi mi?|Are you for real?/You for real?|T'es sérieux là ?/T'es sérieux là toi ?
+Kanka kafayı mı yedin?|Bro have you lost your mind?|Frérot, t'as pété un câble ?/Frérot, t'as pété un câble ou quoi ?
+Ne anlatıyon amk?/Ne anlatıyorsun amına koyayım?|What the fuck are you talking about?|Mais tu racontes quoi, putain ?
+Şaka yapıyorum/Şaka yapıyom|I'm kidding/Just kidding|Je rigole/Je déconne/Je plaisante
+Şaka yaptım|I was joking|Je rigolais/Je déconnais
+Yeter artık|That's enough/Enough already|Ça suffit maintenant/Ça suffit là
+Cidden sinirlendim|I'm really annoyed|J'ai trop le seum/J'ai grave le seum
+Tabii canım/Tabii tabii|Yeah right|Ouais c'est ça/Ouais ouais c'est ça
+Acele et/Acele etsene|Hurry up|Dépêche-toi/Grouille-toi/Fais vite
+İyi misin kanka?|Are you alright bro?/You good bro?|Ça va frérot ?/Ça va mon gars ?/Ça va mon frère ?
+Hiçbir şey anlamadım/Hiç bi şey anlamadım|I didn't understand a thing|J'ai rien capté/J'ai rien compris/J'ai pas capté
+Bekle geliyorum/Bekle geliyom|Wait I'm coming|Attends j'arrive/Attends, j'arrive
+Bağlantım koptu/Oyundan düştüm|I got disconnected|J'ai été déconnecté/J'ai déco
+Çok lag var/Oyun kasıyor|It's lagging a lot|Ça lag trop/Ça rame grave
+Neredesin kanka?/Nerdesin kanka?|Where are you bro?|T'es où frérot ?/T'es où mon gars ?
+Takılma buna/Boş ver gitsin|Don't worry about it|Laisse béton/Laisse tomber ça
+Ne oluyor burada?|What's going on here?|Ça fait quoi ici ?/Qu'est-ce qui se passe ici ?
+Sorun ne?/Sıkıntı ne?|What's wrong?/What's the problem?|Y a quoi ?/C'est quoi le problème ?/Quel est le souci ?
+Beni duyabiliyor musun?/Sesim geliyor mu?/Sesim geliyo mu?/Beni duyuyor musun?/Beni duyuyo musun?/Duyuyor musun beni?/Sesimi duyuyor musun?|Can you hear me?/Do you hear me?|Tu m'entends ?/Est-ce que tu m'entends ?/Tu peux m'entendre ?|Hörst du mich?/Kannst du mich hören?|¿Me escuchas?/¿Puedes oírme?|Ты меня слышишь?
+Seni duyamıyorum/Seni duyamıyom/Sesin gelmiyor/Sesin gelmiyo/Seni duymuyorum/Seni duymuyom|I can't hear you/I cannot hear you|Je ne t'entends pas/Je t'entends pas|Ich kann dich nicht hören|No te oigo/No te escucho|Я тебя не слышу
 Seni duyabiliyorum|I can hear you|Je t'entends|Ich höre dich|Te oigo|Я тебя слышу
 Sesin kesiliyor|You're cutting out/Your voice is cutting out|Ta voix coupe|Deine Stimme setzt aus|Se te corta la voz|Твой голос прерывается
 Mikrofonun kapalı|Your mic is muted/Your microphone is muted|Ton micro est coupé|Dein Mikrofon ist stummgeschaltet|Tu micrófono está silenciado|У тебя выключен микрофон
@@ -69,17 +91,17 @@ Ne demek istiyorsun?|What do you mean?|Qu'est-ce que tu veux dire ?/Tu veux dire
 Anlamıyorum|I don't understand/I do not understand|Je ne comprends pas/Je comprends pas|Ich verstehe nicht|No entiendo|Я не понимаю
 Bilmiyorum|I don't know/I do not know|Je ne sais pas/Je sais pas/J'sais pas|Ich weiß nicht|No lo sé|Я не знаю
 Hiçbir fikrim yok|I have no idea|Je n'en ai aucune idée/J'en ai aucune idée|Ich habe keine Ahnung|No tengo ni idea|Понятия не имею
-Neredesin?|Where are you?/Where are you at?|Où es-tu ?/Tu es où ?/T'es où ?|Wo bist du?|¿Dónde estás?|Где ты?
+Neredesin?/Nerdesin?/Nerdesin sen?|Where are you?/Where are you at?|Où es-tu ?/Tu es où ?/T'es où ?|Wo bist du?|¿Dónde estás?|Где ты?
 Nereye gidiyorsun?|Where are you going?|Où vas-tu ?/Tu vas où ?|Wohin gehst du?|¿Adónde vas?|Куда ты идёшь?
 Nereye gidiyoruz?|Where are we going?|On va où ?/Où est-ce qu'on va ?|Wohin gehen wir?|¿Adónde vamos?|Куда мы идём?
-Ne yapıyorsun?|What are you doing?|Qu'est-ce que tu fais ?/Tu fais quoi ?|Was machst du?|¿Qué estás haciendo?|Что ты делаешь?
+Ne yapıyorsun?/Napıyon?/Napıyosun?/N’apıyorsun?/Ne yapıyon?|What are you doing?|Qu'est-ce que tu fais ?/Tu fais quoi ?|Was machst du?|¿Qué estás haciendo?|Что ты делаешь?
 Ne oldu?|What happened?|Qu'est-ce qui s'est passé ?|Was ist passiert?|¿Qué pasó?|Что случилось?
 İyi misin?|Are you okay?/Are you ok?/Are you alright?|Tu vas bien ?|Geht es dir gut?/Geht's dir gut?|¿Estás bien?|Ты в порядке?
 Beni bekle|Wait for me|Attends-moi/Attends moi|Warte auf mich|Espérame|Подожди меня
 Bir saniye bekle|Wait a second/Hold on a second/Wait a sec|Attends une seconde|Warte eine Sekunde|Espera un segundo|Подожди секунду
 Hemen döneceğim|I'll be right back/I will be right back/Be right back|Je reviens tout de suite|Ich bin gleich zurück|Vuelvo enseguida|Я сейчас вернусь
 Yoldayım|I'm on my way/I am on my way/On my way|Je suis en route|Ich bin unterwegs|Estoy en camino|Я в пути
-Geliyorum|I'm coming/I am coming|J'arrive|Ich komme|Ya voy|Я иду
+Geliyorum/Geliyom|I'm coming/I am coming|J'arrive|Ich komme|Ya voy|Я иду
 Buradayım|I'm here/I am here|Je suis là/Je suis ici|Ich bin hier|Estoy aquí|Я здесь
 Tam arkandayım|I'm right behind you/I am right behind you|Je suis juste derrière toi|Ich bin direkt hinter dir|Estoy justo detrás de ti|Я прямо за тобой
 Arkandayım|I'm behind you/I am behind you|Je suis derrière toi|Ich bin hinter dir|Estoy detrás de ti|Я за тобой
@@ -148,7 +170,7 @@ Hâlâ orada mısın?|Are you still there?|Est-ce que tu es toujours là ?
 Biraz bekle|Hang on a minute/Wait a minute/Wait a moment|Attends une minute/Attends un peu
 Gitme|Don't leave/Do not leave/Don't go/Do not go|Ne pars pas/Pars pas
 Geri gel|Come back|Reviens
-Gelemiyorum|I can't come/I cannot come|Je ne peux pas venir/Je peux pas venir
+Gelemiyorum/Gelemiyom|I can't come/I cannot come|Je ne peux pas venir/Je peux pas venir
 Gelebilirim|I can come|Je peux venir
 Geç kalacağım|I'm going to be late/I will be late/I'll be late|Je vais être en retard
 Seni bekliyorum|I'm waiting for you/I am waiting for you|Je t'attends
@@ -221,6 +243,15 @@ Bilmem/Hiç bilmiyorum|Beats me/Dunno|Chais pas/J'sais pas/Jsp
 Teşekkürler dostum|Cheers mate/Thanks mate|Cimer frérot/Merci mon pote
 Çok yorgunum/Bittim|I'm knackered/I'm exhausted|Je suis claqué/Je suis mort de fatigue
 Çok açım|I'm starving|J'ai la dalle/Je meurs de faim
+Sesin kesiliyor/Sesin kesiliyo|You're cutting out|Ta voix coupe|Deine Stimme setzt aus
+Bir saniye bekle/Bi saniye bekle/Bi saniye beklesene|Wait a second|Attends une seconde|Warte eine Sekunde
+Beni bekleme|Don't wait for me|Ne m'attends pas|Warte nicht auf mich
+Gelme/Gelme buraya/Buraya gelme|Don't come here|Ne viens pas ici|Komm nicht hierher
+Şimdi geliyorum/Şimdi geliyom|I'm coming now|J'arrive tout de suite|Ich komme jetzt
+Seni anlamıyorum/Seni anlamıyom|I don't understand you|Je ne te comprends pas|Ich verstehe dich nicht
+Bir daha söyler misin?/Tekrar eder misin?|Can you say that again?|Tu peux répéter ?|Kannst du das wiederholen?
+Mikrofonun kapalı/Mikrofonun kapalı kalmış|Your mic is muted|Ton micro est coupé|Dein Mikro ist stummgeschaltet
+Yardım et/Yardım etsene|Help me|Aide-moi|Hilf mir
 Siktir git/Siktirip git|Fuck off/Get the fuck out|Va te faire foutre/Casse-toi|Verpiss dich|Vete a la mierda|Пошёл нахуй
 Siktir/Siktir lan|Fuck/Fuck off|Putain/Va te faire foutre|Scheiße|Mierda|Блядь
 Siktir et|Fuck it/Forget it|On s'en fout/Laisse tomber|Scheiß drauf|A la mierda|Да похуй
@@ -239,11 +270,12 @@ Boş yapma/Boş yapma lan|Stop talking shit/Stop talking nonsense|Arrête de dir
 Ne alaka?/Ne alaka lan?|What the hell does that have to do with it?|Quel rapport ?/N'importe quoi ?|Was hat das damit zu tun?|¿Qué tiene que ver?|При чём тут это?
 Mal mısın?/Salak mısın?/Aptal mısın?|Are you fucking stupid?/Are you dumb?|T'es con ou quoi ?/T'es débile ?|Bist du blöd?|¿Eres idiota?|Ты тупой?
 Gerizekalı/Salak/Mal|Idiot/Dumbass|Connard/Débile|Idiot|Idiota|Идиот
-Kafayı yemiş/Kafayı yedin|He's lost his mind/Are you crazy?|Il est taré/T'es complètement fou|Der spinnt komplett|Está loco|Совсем поехал
-Bana ne/Bana ne lan|I don't give a fuck/Who cares?|Je m'en bats les couilles/Je m'en fous|Ist mir scheißegal|Me da igual|Мне похуй
-Sana ne/Sana ne lan|None of your fucking business|C'est pas tes oignons/De quoi tu te mêles ?|Geht dich nichts an|No es asunto tuyo|Не твоё дело
+Kafayı yedin/Kafayı mı yedin?|Have you lost your mind?|T'as perdu la tête ?|Bist du verrückt?|¿Te has vuelto loco?|Ты с ума сошёл?
+Kafayı yemiş|He's lost his mind|Il est taré|Der spinnt komplett|Está loco|Совсем поехал
+Bana ne/Bana ne lan|Why should I care?|Qu'est-ce que ça peut me faire ?|Ist mir scheißegal|Me da igual|Мне похуй
+Sana ne/Sana ne lan|None of your business|C'est pas tes oignons/De quoi tu te mêles ?|Geht dich nichts an|No es asunto tuyo|Не твоё дело
 Eyvallah/Eyw|Thanks bro/Appreciate it|Merci frérot/Cimer|Danke Bruder|Gracias tío|Спасибо брат
 Aynen/Aynen öyle|Exactly/For real|Exactement/Carrément|Genau|Exacto|Точно
-Oha/Çüş/Yuh|What the fuck/No way|C'est quoi ce délire/Oh la vache|Was zur Hölle|Qué locura|Офигеть
+Oha/Çüş/Yuh|No way|C'est quoi ce délire/Oh la vache|Was zur Hölle|Qué locura|Офигеть
 """;
 }

@@ -424,7 +424,7 @@
     </Setter>
   </Style>
 
-  <!-- Apple-Grade Quick-Start Preset Card -->
+  <!-- Quick-Start Preset Card -->
   <Style x:Key="QuickStartCard" TargetType="{x:Type Button}">
     <Setter Property="Background" Value="#11151E" />
     <Setter Property="BorderBrush" Value="#1AFFFFFF" />

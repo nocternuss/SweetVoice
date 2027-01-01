@@ -65,7 +65,7 @@
             </Grid>
 
             <StackPanel Name="ToolbarButtons" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button Name="BtnDisplayMode" Style="{StaticResource FlatHeaderPill}" Margin="0,0,4,0" ToolTip="Switch layout: Feed · Cinema · Island · Netflix" Click="BtnDisplayMode_Click">
+              <Button Name="BtnDisplayMode" Style="{StaticResource FlatHeaderPill}" Margin="0,0,4,0" ToolTip="Switch layout: Feed · Cinema · Compact · Clean" Click="BtnDisplayMode_Click">
                 <TextBlock Name="TxtDisplayMode" Text="Feed" FontSize="10" FontWeight="SemiBold" />
               </Button>
               <Button Name="BtnCopyLast" Style="{StaticResource GlassIconButton}" Margin="0,0,1,0" ToolTip="Copy latest translation (Alt+C)" Click="BtnCopyLast_Click">
@@ -151,7 +151,7 @@
                           <ColumnDefinition Width="Auto" />
                           <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <!-- Crisp 3px speaker accent stripe (hidden in pure Netflix mode) -->
+                        <!-- Crisp 3px speaker accent stripe (hidden in Clean mode) -->
                         <Border Grid.Column="0" Width="3" CornerRadius="1.5" Background="{Binding SpeakerBrush}" Margin="0,2,10,2" Visibility="{Binding StripeVis}" />
                         <StackPanel Grid.Column="1">
                           <!-- Inline micro-header: clickable speaker name + timestamp -->
@@ -198,7 +198,7 @@
               </Border>
             </Popup>
 
-            <!-- Apple-Style Quick-Tune Capsule Popup (Font, Opacity, Model Tier, Eco, +EN) -->
+            <!-- Quick-Tune Capsule Popup (Font, Opacity, Model Tier, Eco, +EN) -->
             <Popup Name="TunePopup" StaysOpen="False" PlacementTarget="{Binding ElementName=BtnTune}" Placement="Bottom" AllowsTransparency="True" VerticalOffset="6" Closed="TunePopup_Closed">
               <Border Width="244" Background="#FA0A0C12" BorderBrush="#2CFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12">
                 <StackPanel>

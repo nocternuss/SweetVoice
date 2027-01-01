@@ -21,7 +21,7 @@ public sealed class AppSettings
 
 	// Appearance / UX preferences
 	public string ThemePreset { get; set; } = "Carbon"; // Carbon | CinemaGlass | HighContrast
-	public string DisplayMode { get; set; } = "Feed";   // Feed | Cinema | Island | Netflix
+	public string DisplayMode { get; set; } = "Feed";   // Feed | Cinema | Compact | Clean
 	public string TtsOutputDeviceId { get; set; } = "default";
 	public bool AutoSpeakReplies { get; set; } = false;
 	public bool OriginalOnTop { get; set; } = true;
@@ -153,7 +153,9 @@ public sealed class AppSettings
 					if (string.IsNullOrWhiteSpace(cfg.AudioSourceId)) cfg.AudioSourceId = "default";
 					cfg.CustomNames ??= "";
 					if (cfg.ThemePreset is not ("Carbon" or "CinemaGlass" or "HighContrast")) cfg.ThemePreset = "Carbon";
-					if (cfg.DisplayMode is not ("Feed" or "Cinema" or "Island" or "Netflix")) cfg.DisplayMode = "Feed";
+					if (cfg.DisplayMode == "Island") cfg.DisplayMode = "Compact";
+					else if (cfg.DisplayMode == "Netflix") cfg.DisplayMode = "Clean";
+					if (cfg.DisplayMode is not ("Feed" or "Cinema" or "Compact" or "Clean")) cfg.DisplayMode = "Feed";
 					if (string.IsNullOrWhiteSpace(cfg.TtsOutputDeviceId)) cfg.TtsOutputDeviceId = "default";
 					if (string.IsNullOrWhiteSpace(cfg.LocalModelTier) || cfg.LocalModelTier is not ("base" or "small" or "turbo"))
 						cfg.LocalModelTier = cfg.UseSmallWhisperModel ? "small" : "base";

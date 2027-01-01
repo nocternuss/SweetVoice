@@ -39,7 +39,7 @@ public partial class OverlayWindow : Window
 	private static readonly SolidColorBrush StatusOkBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(52, 211, 153));
 	private static readonly SolidColorBrush StatusErrBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(248, 113, 113));
 	private static readonly SolidColorBrush StatusPausedBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(115, 122, 136));
-	private static readonly SolidColorBrush NetflixHoverBarBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(204, 6, 8, 12));
+	private static readonly SolidColorBrush CleanHoverBarBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(204, 6, 8, 12));
 	private static readonly SolidColorBrush TransparentBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(0, 0, 0, 0));
 	private static readonly SolidColorBrush WaveLiveBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(232, 52, 211, 153));
 	private static readonly SolidColorBrush[] WaveIdleBrushes =
@@ -60,7 +60,7 @@ public partial class OverlayWindow : Window
 	private bool _isPaused;
 	private bool _isHistoryOpen;
 	private bool _isSettingsOpen;
-	private bool _isIslandCollapsed;
+	private bool _isCompactCollapsed;
 	private bool _updatingQuickTune;
 	private bool _waveWasActive;
 	private bool _hasError;
@@ -271,7 +271,7 @@ public partial class OverlayWindow : Window
 
 	private void UpdateHeaderLayout()
 	{
-		bool compact = !_isIslandCollapsed && HoverToolbar.ActualWidth > 0 && HoverToolbar.ActualWidth < 570;
+		bool compact = !_isCompactCollapsed && HoverToolbar.ActualWidth > 0 && HoverToolbar.ActualWidth < 570;
 		Grid.SetColumnSpan(TxtStatus, compact ? 5 : 1);
 		Grid.SetColumn(TxtStatus, compact ? 0 : 4);
 		Grid.SetRow(TxtStatus, compact ? 1 : 0);
@@ -281,21 +281,21 @@ public partial class OverlayWindow : Window
 	private string DisplayModeShortLabel(string mode) => mode switch
 	{
 		"Cinema" => Loc.Get("mode_cinema_short"),
-		"Island" => Loc.Get("mode_island_short"),
-		"Netflix" => Loc.Get("mode_netflix_short"),
+		"Compact" => Loc.Get("mode_compact_short"),
+		"Clean" => Loc.Get("mode_clean_short"),
 		_ => Loc.Get("mode_feed_short")
 	};
 
 	private void ApplyVisualSettings()
 	{
 		bool isCinema = _cfg.DisplayMode == "Cinema";
-		bool isIsland = _cfg.DisplayMode == "Island";
-		bool isNetflix = _cfg.DisplayMode == "Netflix";
+		bool isCompact = _cfg.DisplayMode == "Compact";
+		bool isClean = _cfg.DisplayMode == "Clean";
 		string theme = _cfg.ThemePreset ?? "Carbon";
 		TxtDisplayMode.Text = DisplayModeShortLabel(_cfg.DisplayMode);
-		if (!isIsland && _isIslandCollapsed) SetIslandCollapsed(false, animate: false);
+		if (!isCompact && _isCompactCollapsed) SetCompactCollapsed(false, animate: false);
 
-		if (isNetflix)
+		if (isClean)
 		{
 			OuterRim.BorderThickness = new Thickness(0);
 			GlassRoot.Background = TransparentBrush;
@@ -305,7 +305,7 @@ public partial class OverlayWindow : Window
 			TopSpecularLine.Visibility = Visibility.Collapsed;
 			ResizeGrip.Visibility = _mouseInside ? Visibility.Visible : Visibility.Collapsed;
 			bool showBar = _mouseInside || _isReplyOpen || _isHistoryOpen || _isPaused || _hasError || TunePopup.IsOpen;
-			HeaderChrome.Background = showBar ? NetflixHoverBarBrush : TransparentBrush;
+			HeaderChrome.Background = showBar ? CleanHoverBarBrush : TransparentBrush;
 			HoverToolbar.Opacity = showBar ? 1.0 : 0.0;
 		}
 		else if (theme == "HighContrast")
@@ -317,7 +317,7 @@ public partial class OverlayWindow : Window
 			SheenOverlay.Visibility = Visibility.Collapsed;
 			TopSpecularLine.Visibility = Visibility.Collapsed;
 			HeaderChrome.Background = TransparentBrush;
-			ResizeGrip.Visibility = _isIslandCollapsed ? Visibility.Collapsed : Visibility.Visible;
+			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
 		else if (theme == "CinemaGlass" || isCinema)
 		{
@@ -331,7 +331,7 @@ public partial class OverlayWindow : Window
 			SheenOverlay.Visibility = Visibility.Collapsed;
 			TopSpecularLine.Visibility = Visibility.Collapsed;
 			HeaderChrome.Background = TransparentBrush;
-			ResizeGrip.Visibility = _isIslandCollapsed ? Visibility.Collapsed : Visibility.Visible;
+			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
 		else
 		{
@@ -345,11 +345,11 @@ public partial class OverlayWindow : Window
 			SheenOverlay.Visibility = Visibility.Visible;
 			TopSpecularLine.Visibility = Visibility.Visible;
 			HeaderChrome.Background = TransparentBrush;
-			ResizeGrip.Visibility = _isIslandCollapsed ? Visibility.Collapsed : Visibility.Visible;
+			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
 		ApplyGlassBackdrop();
 
-		bool compactTwo = isCinema || isNetflix;
+		bool compactTwo = isCinema || isClean;
 		bool showPrev = compactTwo ? true : _cfg.ShowPreviousLine;
 		foreach (HistoryRow row in _history)
 		{
@@ -357,7 +357,7 @@ public partial class OverlayWindow : Window
 			row.ShowOriginal = _cfg.ShowOriginal;
 			row.OriginalOnTop = _cfg.OriginalOnTop;
 			row.IsCinemaMode = isCinema;
-			row.IsNetflixMode = isNetflix;
+			row.IsCleanMode = isClean;
 			row.ThemePreset = theme;
 			row.ShowWhenInactive = showPrev;
 		}
@@ -372,7 +372,7 @@ public partial class OverlayWindow : Window
 	private void ApplyGlassBackdrop()
 	{
 		string theme = _cfg.ThemePreset ?? "Carbon";
-		bool blurOn = _cfg.EnableGlassBlur && theme != "HighContrast" && _cfg.DisplayMode != "Netflix";
+		bool blurOn = _cfg.EnableGlassBlur && theme != "HighContrast" && _cfg.DisplayMode != "Clean";
 		byte alpha = (theme == "CinemaGlass" || _cfg.DisplayMode == "Cinema")
 			? (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.35), 48, 165)
 			: (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.05), 80, 215);
@@ -381,7 +381,7 @@ public partial class OverlayWindow : Window
 
 	private void ApplyCinemaVisibility()
 	{
-		bool compactTwo = _cfg.DisplayMode is "Cinema" or "Netflix";
+		bool compactTwo = _cfg.DisplayMode is "Cinema" or "Clean";
 		int total = _history.Count;
 		for (int i = 0; i < total; i++)
 		{
@@ -397,10 +397,10 @@ public partial class OverlayWindow : Window
 		}
 	}
 
-	private void SetIslandCollapsed(bool collapsed, bool animate)
+	private void SetCompactCollapsed(bool collapsed, bool animate)
 	{
-		if (_isIslandCollapsed == collapsed) return;
-		_isIslandCollapsed = collapsed;
+		if (_isCompactCollapsed == collapsed) return;
+		_isCompactCollapsed = collapsed;
 
 		const double pillHeight = 46.0;
 		double expandedHeight = Math.Max(130.0, _collapsedHeight) + ExtraChromeHeight;
@@ -710,12 +710,12 @@ public partial class OverlayWindow : Window
 		}
 		presetMenu.Items.Add(MakePreset("preset_gaming", () =>
 		{
-			_cfg.DisplayMode = "Netflix"; _cfg.ThemePreset = "CinemaGlass"; _cfg.FocusVocals = true;
+			_cfg.DisplayMode = "Clean"; _cfg.ThemePreset = "CinemaGlass"; _cfg.FocusVocals = true;
 			_cfg.IncludeMic = false; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true;
 		}));
 		presetMenu.Items.Add(MakePreset("preset_media", () =>
 		{
-			_cfg.DisplayMode = "Island"; _cfg.ThemePreset = "Carbon"; _cfg.FocusVocals = false;
+			_cfg.DisplayMode = "Compact"; _cfg.ThemePreset = "Carbon"; _cfg.FocusVocals = false;
 			_cfg.IncludeMic = false; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true;
 		}));
 		presetMenu.Items.Add(MakePreset("preset_meeting", () =>
@@ -749,13 +749,13 @@ public partial class OverlayWindow : Window
 		_cfg.DisplayMode = _cfg.DisplayMode switch
 		{
 			"Feed" => "Cinema",
-			"Cinema" => "Island",
-			"Island" => "Netflix",
+			"Cinema" => "Compact",
+			"Compact" => "Clean",
 			_ => "Feed"
 		};
 		_cfg.Save();
 		ApplyVisualSettings();
-		if (_cfg.DisplayMode is "Cinema" or "Netflix" && !_mouseInside && !_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError && !TunePopup.IsOpen)
+		if (_cfg.DisplayMode is "Cinema" or "Clean" && !_mouseInside && !_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError && !TunePopup.IsOpen)
 			AnimateHeaderOpacity(0.0);
 		else
 			AnimateHeaderOpacity(1.0);
@@ -780,7 +780,7 @@ public partial class OverlayWindow : Window
 	{
 		if (BtnTune.IsChecked == true)
 		{
-			if (_isIslandCollapsed) SetIslandCollapsed(false, animate: true);
+			if (_isCompactCollapsed) SetCompactCollapsed(false, animate: true);
 			_updatingQuickTune = true;
 			SldQuickFont.Value = _cfg.FontSize;
 			TxtQuickFontVal.Text = $"{_cfg.FontSize} px";
@@ -810,8 +810,8 @@ public partial class OverlayWindow : Window
 		BtnTune.IsChecked = false;
 		if (!_mouseInside && !_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError)
 		{
-			if (_cfg.DisplayMode == "Netflix") HeaderChrome.Background = TransparentBrush;
-			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Netflix" ? 0.0 : 0.24);
+			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = TransparentBrush;
+			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Clean" ? 0.0 : 0.24);
 		}
 	}
 
@@ -1087,7 +1087,7 @@ public partial class OverlayWindow : Window
 	{
 		UpdateHint();
 		float target = _isPaused ? 0f : _audio.CurrentLevel;
-		// Asymmetric Apple-style spring envelope: fast attack, silky exponential release
+		// Asymmetric spring envelope: fast attack, smooth exponential release
 		float alpha = target > _smoothLevel ? 0.44f : 0.22f;
 		_smoothLevel = _smoothLevel * (1f - alpha) + target * alpha;
 		if (_smoothLevel < 0.002f) _smoothLevel = 0f;
@@ -1114,17 +1114,17 @@ public partial class OverlayWindow : Window
 			}
 		}
 
-		if (_cfg.DisplayMode == "Island" && IsLoaded)
+		if (_cfg.DisplayMode == "Compact" && IsLoaded)
 		{
 			long now = Environment.TickCount64;
 			bool shouldCollapse = !_mouseInside && !_isHistoryOpen && !_isReplyOpen && !_hasError && !_isPaused && !_isLocked && !TunePopup.IsOpen &&
 				(_recognized == 0 || now - _recognized > 4500);
-			if (shouldCollapse != _isIslandCollapsed)
+			if (shouldCollapse != _isCompactCollapsed)
 			{
-				SetIslandCollapsed(shouldCollapse, animate: true);
+				SetCompactCollapsed(shouldCollapse, animate: true);
 				if (shouldCollapse && !_hasError && !_isPaused)
-					TxtStatus.Text = Loc.Get("island_idle");
-				else if (!shouldCollapse && !_hasError && !_isPaused && TxtStatus.Text == Loc.Get("island_idle"))
+					TxtStatus.Text = Loc.Get("compact_idle");
+				else if (!shouldCollapse && !_hasError && !_isPaused && TxtStatus.Text == Loc.Get("compact_idle"))
 					TxtStatus.Text = _baseStatusText;
 			}
 		}
@@ -1143,7 +1143,7 @@ public partial class OverlayWindow : Window
 		}
 
 		_recognized=Environment.TickCount64;
-		if (_isIslandCollapsed) SetIslandCollapsed(false, animate: true);
+		if (_isCompactCollapsed) SetCompactCollapsed(false, animate: true);
 		if (upd.SpeakerId >= 0 && !string.IsNullOrWhiteSpace(upd.SpeakerName) && !_speakerNames.ContainsKey(upd.SpeakerId))
 			_speakerNames[upd.SpeakerId] = upd.SpeakerName;
 		if (!_slots.TryGetValue(upd.UttId, out UtteranceSlot? slot))
@@ -1300,9 +1300,9 @@ public partial class OverlayWindow : Window
 			slot.HistoryRef.IsActive = isActive;
 			slot.HistoryRef.OriginalOnTop = _cfg.OriginalOnTop;
 			slot.HistoryRef.IsCinemaMode = _cfg.DisplayMode == "Cinema";
-			slot.HistoryRef.IsNetflixMode = _cfg.DisplayMode == "Netflix";
+			slot.HistoryRef.IsCleanMode = _cfg.DisplayMode == "Clean";
 			slot.HistoryRef.ThemePreset = _cfg.ThemePreset;
-			if (_cfg.DisplayMode is not ("Cinema" or "Netflix")) slot.HistoryRef.ShowWhenInactive = _cfg.ShowPreviousLine;
+			if (_cfg.DisplayMode is not ("Cinema" or "Clean")) slot.HistoryRef.ShowWhenInactive = _cfg.ShowPreviousLine;
 			if (!string.IsNullOrWhiteSpace(slot.OriginalText)) slot.HistoryRef.OriginalText = slot.OriginalText;
 			if (!string.IsNullOrWhiteSpace(slot.TranslatedText)) slot.HistoryRef.TranslatedText = slot.TranslatedText;
 			return;
@@ -1321,7 +1321,7 @@ public partial class OverlayWindow : Window
 			ShowOriginal = _cfg.ShowOriginal,
 			OriginalOnTop = _cfg.OriginalOnTop,
 			IsCinemaMode = _cfg.DisplayMode == "Cinema",
-			IsNetflixMode = _cfg.DisplayMode == "Netflix",
+			IsCleanMode = _cfg.DisplayMode == "Clean",
 			ThemePreset = _cfg.ThemePreset,
 			ShowWhenInactive = _cfg.ShowPreviousLine,
 			FontSize = _cfg.FontSize
@@ -1335,7 +1335,7 @@ public partial class OverlayWindow : Window
 		{
 			_history.RemoveAt(0);
 		}
-		if (_cfg.DisplayMode is "Cinema" or "Netflix") ApplyCinemaVisibility();
+		if (_cfg.DisplayMode is "Cinema" or "Clean") ApplyCinemaVisibility();
 
 		TxtHistoryCount.Text = $"· {_history.Count} {Loc.Get("history_unit")}";
 	}
@@ -1528,21 +1528,21 @@ public partial class OverlayWindow : Window
 	private void BtnReplyToggle_Click(object sender, RoutedEventArgs e)
 	{
 		_isReplyOpen = BtnReplyToggle.IsChecked == true;
-		if (_isReplyOpen && _isIslandCollapsed) SetIslandCollapsed(false, animate: false);
+		if (_isReplyOpen && _isCompactCollapsed) SetCompactCollapsed(false, animate: false);
 		ReplyBar.Visibility = _isReplyOpen ? Visibility.Visible : Visibility.Collapsed;
 		BeginAnimation(Window.HeightProperty, null);
 		Height = _collapsedHeight + ExtraChromeHeight;
 		UpdateReplyDirectionLabel();
 		if (_isReplyOpen)
 		{
-			if (_cfg.DisplayMode == "Netflix") HeaderChrome.Background = NetflixHoverBarBrush;
+			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = CleanHoverBarBrush;
 			AnimateHeaderOpacity(1.0);
 			TxtReplyInput.Focus();
 		}
 		else if (!_mouseInside && !_isHistoryOpen)
 		{
-			if (_cfg.DisplayMode == "Netflix") HeaderChrome.Background = TransparentBrush;
-			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Netflix" ? 0.0 : 0.24);
+			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = TransparentBrush;
+			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Clean" ? 0.0 : 0.24);
 		}
 	}
 
@@ -1685,10 +1685,10 @@ public partial class OverlayWindow : Window
 	private void Window_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
 	{
 		_mouseInside = true;
-		if (_isIslandCollapsed) SetIslandCollapsed(false, animate: true);
-		if (_cfg.DisplayMode == "Netflix")
+		if (_isCompactCollapsed) SetCompactCollapsed(false, animate: true);
+		if (_cfg.DisplayMode == "Clean")
 		{
-			HeaderChrome.Background = NetflixHoverBarBrush;
+			HeaderChrome.Background = CleanHoverBarBrush;
 			ResizeGrip.Visibility = Visibility.Visible;
 		}
 		AnimateHeaderOpacity(1.0);
@@ -1699,12 +1699,12 @@ public partial class OverlayWindow : Window
 		_mouseInside = false;
 		if (!_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError && !_isLocked && !TunePopup.IsOpen)
 		{
-			if (_cfg.DisplayMode == "Netflix")
+			if (_cfg.DisplayMode == "Clean")
 			{
 				HeaderChrome.Background = TransparentBrush;
 				ResizeGrip.Visibility = Visibility.Collapsed;
 			}
-			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Netflix" ? 0.0 : 0.24);
+			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Clean" ? 0.0 : 0.24);
 		}
 	}
 
@@ -1781,27 +1781,27 @@ public partial class OverlayWindow : Window
 		_cfg.BarX = Left;
 		_cfg.BarY = Top;
 		_cfg.BarW = Width;
-		if (!_isIslandCollapsed) _cfg.BarH = _collapsedHeight;
+		if (!_isCompactCollapsed) _cfg.BarH = _collapsedHeight;
 		_cfg.Save();
 	}
 
 	private void BtnToggleHistory_Click(object sender, RoutedEventArgs e)
 	{
 		_isHistoryOpen = BtnToggleHistory.IsChecked == true;
-		if (_isHistoryOpen && _isIslandCollapsed) SetIslandCollapsed(false, animate: false);
+		if (_isHistoryOpen && _isCompactCollapsed) SetCompactCollapsed(false, animate: false);
 		HistoryDrawer.Visibility = _isHistoryOpen ? Visibility.Visible : Visibility.Collapsed;
 		BeginAnimation(Window.HeightProperty, null);
 		Height = _collapsedHeight + ExtraChromeHeight;
 		if (_isHistoryOpen)
 		{
-			if (_cfg.DisplayMode == "Netflix") HeaderChrome.Background = NetflixHoverBarBrush;
+			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = CleanHoverBarBrush;
 			AnimateHeaderOpacity(1.0);
 			FeedScroll.ScrollToEnd();
 		}
 		else if (!_mouseInside && !_isReplyOpen)
 		{
-			if (_cfg.DisplayMode == "Netflix") HeaderChrome.Background = TransparentBrush;
-			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Netflix" ? 0.0 : 0.24);
+			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = TransparentBrush;
+			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Clean" ? 0.0 : 0.24);
 		}
 	}
 

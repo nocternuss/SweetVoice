@@ -40,7 +40,7 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	private static readonly SolidColorBrush ActiveRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)));
 	private static readonly SolidColorBrush SettledRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(12, 255, 255, 255)));
 	private static readonly SolidColorBrush CinemaRowBg = Freeze(new SolidColorBrush(Color.FromArgb(148, 8, 10, 14)));
-	private static readonly SolidColorBrush NetflixRowBg = Freeze(new SolidColorBrush(Color.FromArgb(204, 3, 4, 7)));
+	private static readonly SolidColorBrush CleanRowBg = Freeze(new SolidColorBrush(Color.FromArgb(204, 3, 4, 7)));
 	private static readonly SolidColorBrush CinemaRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(0, 255, 255, 255)));
 	private static readonly SolidColorBrush ContrastRowBg = Freeze(new SolidColorBrush(Color.FromArgb(245, 0, 0, 0)));
 	private static readonly SolidColorBrush ContrastRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)));
@@ -74,7 +74,7 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	private bool _showWhenInactive = true;
 	private bool _originalOnTop = true;
 	private bool _isCinemaMode;
-	private bool _isNetflixMode;
+	private bool _isCleanMode;
 	private string _themePreset = "Carbon";
 	private double _fontSize = 16.0;
 
@@ -188,14 +188,14 @@ public sealed class HistoryRow : INotifyPropertyChanged
 		}
 	}
 
-	public bool IsNetflixMode
+	public bool IsCleanMode
 	{
-		get => _isNetflixMode;
+		get => _isCleanMode;
 		set
 		{
-			if (_isNetflixMode != value)
+			if (_isCleanMode != value)
 			{
-				_isNetflixMode = value;
+				_isCleanMode = value;
 				Notify(nameof(RowBgBrush));
 				Notify(nameof(RowBorderBrush));
 				Notify(nameof(StripeVis));
@@ -207,11 +207,11 @@ public sealed class HistoryRow : INotifyPropertyChanged
 		}
 	}
 
-	public Visibility StripeVis => _isNetflixMode ? Visibility.Collapsed : Visibility.Visible;
-	public HorizontalAlignment RowAlign => _isNetflixMode ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
-	public TextAlignment TextAlign => _isNetflixMode ? TextAlignment.Center : TextAlignment.Left;
-	public CornerRadius RowCorner => _isNetflixMode ? new CornerRadius(10) : new CornerRadius(8);
-	public Thickness RowPad => _isNetflixMode ? new Thickness(14, 6, 14, 7) : new Thickness(8, 6, 10, 7);
+	public Visibility StripeVis => _isCleanMode ? Visibility.Collapsed : Visibility.Visible;
+	public HorizontalAlignment RowAlign => _isCleanMode ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+	public TextAlignment TextAlign => _isCleanMode ? TextAlignment.Center : TextAlignment.Left;
+	public CornerRadius RowCorner => _isCleanMode ? new CornerRadius(10) : new CornerRadius(8);
+	public Thickness RowPad => _isCleanMode ? new Thickness(14, 6, 14, 7) : new Thickness(8, 6, 10, 7);
 
 	public string ThemePreset
 	{
@@ -286,11 +286,11 @@ public sealed class HistoryRow : INotifyPropertyChanged
 
 	public SolidColorBrush RowBgBrush => _themePreset == "HighContrast"
 		? ContrastRowBg
-		: (_isNetflixMode ? NetflixRowBg : (_isCinemaMode ? CinemaRowBg : (_isActive ? ActiveRowBg : SettledRowBg)));
+		: (_isCleanMode ? CleanRowBg : (_isCinemaMode ? CinemaRowBg : (_isActive ? ActiveRowBg : SettledRowBg)));
 
 	public SolidColorBrush RowBorderBrush => _themePreset == "HighContrast"
 		? ContrastRowBorder
-		: (_isNetflixMode || _isCinemaMode ? CinemaRowBorder : (_isActive ? ActiveRowBorder : SettledRowBorder));
+		: (_isCleanMode || _isCinemaMode ? CinemaRowBorder : (_isActive ? ActiveRowBorder : SettledRowBorder));
 
 	public double RowOpacity => _isActive ? 1.0 : 0.84;
 

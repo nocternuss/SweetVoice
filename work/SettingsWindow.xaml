@@ -120,25 +120,25 @@
             <Grid>
               <!-- TAB 1: LIVE & AUDIO -->
               <StackPanel Name="PanelAudio" Visibility="Visible">
-                <!-- 3-Card Apple-Style Quick-Start Bar -->
+                <!-- 3-Card Quick-Start Bar -->
                 <TextBlock Name="LblQuickStart" Text="QUICK START" Style="{StaticResource EyebrowLabel}" />
                 <UniformGrid Columns="3" Margin="0,0,0,14">
                   <Button Name="BtnQsGaming" Style="{StaticResource QuickStartCard}" Margin="0,0,8,0" Click="BtnQuickStart_Click" Tag="gaming">
                     <StackPanel>
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
                         <Path Data="M2,7 C2,4.5 3.8,3 6,3 L10,3 C12.2,3 14,4.5 14,7 C14,9.5 12.5,11 10.5,11 L9.2,9.2 L6.8,9.2 L5.5,11 C3.5,11 2,9.5 2,7 Z M5,6.5 L7,6.5 M6,5.5 L6,7.5 M10.5,6 A0.6,0.6 0 1 0 10.5,6.01 M11.8,7.2 A0.6,0.6 0 1 0 11.8,7.21" Stroke="#38BDF8" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="13" Margin="0,0,6,0" VerticalAlignment="Center" />
-                        <TextBlock Name="TxtQsGamingTitle" Text="Gaming / Discord" Foreground="#F4F6FA" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="TxtQsGamingTitle" Text="Gaming / Voice Chat" Foreground="#F4F6FA" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
-                      <TextBlock Name="TxtQsGamingSub" Text="Netflix HUD · Vocal Focus" Foreground="#8F98AA" FontSize="10" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="TxtQsGamingSub" Text="Clean Subtitles · Vocal Focus" Foreground="#8F98AA" FontSize="10" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                   </Button>
                   <Button Name="BtnQsMedia" Style="{StaticResource QuickStartCard}" Margin="0,0,8,0" Click="BtnQuickStart_Click" Tag="media">
                     <StackPanel>
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
                         <Path Data="M2,3.5 L13,3.5 L13,10.5 L2,10.5 Z M6.2,5.3 L9.6,7 L6.2,8.7 Z" Stroke="#34D399" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="13" Margin="0,0,6,0" VerticalAlignment="Center" />
-                        <TextBlock Name="TxtQsMediaTitle" Text="YouTube / Video" Foreground="#F4F6FA" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="TxtQsMediaTitle" Text="Video / Media" Foreground="#F4F6FA" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
-                      <TextBlock Name="TxtQsMediaSub" Text="Dynamic Island · Glass" Foreground="#8F98AA" FontSize="10" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="TxtQsMediaSub" Text="Compact Bar · Glass" Foreground="#8F98AA" FontSize="10" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                   </Button>
                   <Button Name="BtnQsMeeting" Style="{StaticResource QuickStartCard}" Click="BtnQuickStart_Click" Tag="meeting">
@@ -262,8 +262,8 @@
                     <UniformGrid Columns="4">
                       <RadioButton Name="RbModeFeed" Content="Feed" GroupName="DisplayMode" Style="{StaticResource MonoSegmentRadio}" Height="26" FontSize="10.5" Checked="AppearancePreview_Changed" />
                       <RadioButton Name="RbModeCinema" Content="Cinema" GroupName="DisplayMode" Style="{StaticResource MonoSegmentRadio}" Height="26" FontSize="10.5" Checked="AppearancePreview_Changed" />
-                      <RadioButton Name="RbModeIsland" Content="Island" GroupName="DisplayMode" Style="{StaticResource MonoSegmentRadio}" Height="26" FontSize="10.5" Checked="AppearancePreview_Changed" />
-                      <RadioButton Name="RbModeNetflix" Content="Netflix" GroupName="DisplayMode" Style="{StaticResource MonoSegmentRadio}" Height="26" FontSize="10.5" Checked="AppearancePreview_Changed" />
+                      <RadioButton Name="RbModeCompact" Content="Compact" GroupName="DisplayMode" Style="{StaticResource MonoSegmentRadio}" Height="26" FontSize="10.5" Checked="AppearancePreview_Changed" />
+                      <RadioButton Name="RbModeClean" Content="Clean" GroupName="DisplayMode" Style="{StaticResource MonoSegmentRadio}" Height="26" FontSize="10.5" Checked="AppearancePreview_Changed" />
                     </UniformGrid>
                   </Border>
                 </StackPanel>

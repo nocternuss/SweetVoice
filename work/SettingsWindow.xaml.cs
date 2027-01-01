@@ -126,8 +126,8 @@ public partial class SettingsWindow : Window
 		switch (ResultSettings.DisplayMode)
 		{
 			case "Cinema": RbModeCinema.IsChecked = true; break;
-			case "Island": RbModeIsland.IsChecked = true; break;
-			case "Netflix": RbModeNetflix.IsChecked = true; break;
+			case "Compact": RbModeCompact.IsChecked = true; break;
+			case "Clean": RbModeClean.IsChecked = true; break;
 			default: RbModeFeed.IsChecked = true; break;
 		}
 		ChkDualMic.IsChecked = ResultSettings.IncludeMic;
@@ -246,8 +246,8 @@ public partial class SettingsWindow : Window
 		LblDisplayMode.Text = Loc.Get("lbl_display_mode");
 		RbModeFeed.Content = Loc.Get("mode_feed_short");
 		RbModeCinema.Content = Loc.Get("mode_cinema_short");
-		RbModeIsland.Content = Loc.Get("mode_island_short");
-		RbModeNetflix.Content = Loc.Get("mode_netflix_short");
+		RbModeCompact.Content = Loc.Get("mode_compact_short");
+		RbModeClean.Content = Loc.Get("mode_clean_short");
 		BtnExportAnki.Content = Loc.Get("btn_export_anki");
 		TxtVocabEmpty.Text = Loc.Get("vocab_empty");
 		BtnProbe.Content=Loc.Get("probe_button");
@@ -460,7 +460,7 @@ public partial class SettingsWindow : Window
 		if (sender is not Button btn || btn.Tag is not string tag) return;
 		if (tag == "gaming")
 		{
-			RbModeNetflix.IsChecked = true;
+			RbModeClean.IsChecked = true;
 			RbThemeCinema.IsChecked = true;
 			ChkFocus.IsChecked = true;
 			ChkDualMic.IsChecked = false;
@@ -469,7 +469,7 @@ public partial class SettingsWindow : Window
 		}
 		else if (tag == "media")
 		{
-			RbModeIsland.IsChecked = true;
+			RbModeCompact.IsChecked = true;
 			RbThemeCarbon.IsChecked = true;
 			ChkFocus.IsChecked = false;
 			ChkDualMic.IsChecked = false;
@@ -566,13 +566,13 @@ public partial class SettingsWindow : Window
 			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(250, 0, 0, 0));
 			PreviewSurface.BorderBrush = Brushes.White;
 		}
-		else if (CurrentDisplayMode == "Netflix")
+		else if (CurrentDisplayMode == "Clean")
 		{
 			PreviewSurface.CornerRadius = new CornerRadius(10);
 			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(204, 3, 4, 7));
 			PreviewSurface.BorderBrush = Brushes.Transparent;
 		}
-		else if (CurrentDisplayMode == "Island")
+		else if (CurrentDisplayMode == "Compact")
 		{
 			byte a = (byte)Math.Clamp((int)(op * 2.45), 115, 245);
 			PreviewSurface.CornerRadius = new CornerRadius(20);
@@ -659,8 +659,8 @@ public partial class SettingsWindow : Window
 		RbThemeContrast.IsChecked == true ? "HighContrast" : "Carbon";
 
 	private string CurrentDisplayMode =>
-		RbModeNetflix.IsChecked == true ? "Netflix" :
-		RbModeIsland.IsChecked == true ? "Island" :
+		RbModeClean.IsChecked == true ? "Clean" :
+		RbModeCompact.IsChecked == true ? "Compact" :
 		RbModeCinema.IsChecked == true ? "Cinema" : "Feed";
 
 	private string SelectedModelTier =>

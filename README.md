@@ -1,6 +1,6 @@
 # SweetVoice
 
-A floating Windows subtitle overlay that translates live audio from games, Discord, browsers, meetings, or your microphone — without joining calls as a bot and without needing any API keys.
+A floating Windows subtitle overlay that translates live audio from games, voice chat, browsers, meetings, or your microphone — without joining calls as a bot and without needing any API keys.
 
 Speech recognition runs locally on your **GPU (Vulkan — NVIDIA, AMD, or Intel)** with automatic CPU fallback using Whisper (`ggml-base-q5_1`), bundled right inside a single portable executable.
 
@@ -20,22 +20,22 @@ Download **`SweetVoice.exe`** from the [latest release](https://github.com/nocte
 
 ## What it does
 
-- **4 Adaptive Overlay Layouts (`Feed`, `Cinema`, `Island`, `Netflix`):** switch instantly between full transcript feed, minimal 2-line cinema glass, **Dynamic Island** (collapses smoothly into a compact glass pill after 4.5s of silence and expands on speech or hover), and **Pure Netflix / Gaming mode** (zero outer box — centered floating subtitles directly over games or movies).
-- **Quick-Control Capsule & 7-Bar Live Waveform:** adjust font size, opacity, Whisper model tier, Eco GPU mode, and `+EN` mixing directly from the overlay without opening Settings, backed by a zero-idle-CPU delta-gated 7-bar audio waveform.
-- **Persistent Speaker Voice Profiles:** click any speaker label (`S1`, `S2`) to rename them (e.g. `Baptiste`) — their 6D vocal-tract signature (`F0` + `ZCR` + 4 spectral formants) is saved locally so future sessions recognize and label them automatically.
-- **Live Voice Reply TTS & Virtual Cable Routing:** type or speak a reply and have it translated and spoken aloud to your Speakers or **VB-Audio Virtual Cable** (straight into Discord voice chat).
+- **4 Adaptive Overlay Layouts (`Feed`, `Cinema`, `Compact`, `Clean`):** switch instantly between a full transcript feed, a 2-line minimal glass view, **Compact mode** (auto-collapses into a slim 46px glass bar after 4.5s of silence and expands smoothly on speech or hover), and **Clean mode** (borderless, box-free centered subtitles directly over games or video).
+- **Inline Quick-Control Bar & 7-Bar Audio Meter:** adjust font size, opacity, Whisper model tier, low-GPU Eco mode, and `+EN` mixing directly from the overlay without opening Settings, backed by a zero-idle-CPU live audio visualizer.
+- **Persistent Speaker Voice Profiles:** click any speaker label (`S1`, `S2`) to rename them — their 6D vocal signature (`F0` + `ZCR` + 4 spectral formants) is saved locally so future sessions recognize and label them automatically.
+- **Live Voice Reply TTS & Virtual Cable Routing:** type or speak a reply and have it translated and spoken aloud to your Speakers or **VB-Audio Virtual Cable** (for voice chat).
 - **Vulkan GPU acceleration + Low-GPU Eco mode + 3 local model tiers:** runs Whisper on NVIDIA, AMD, or Intel GPUs (with automatic CPU fallback and 90-second idle VRAM release). Switch between built-in **Base (57 MB)**, compressed **Small (~157 MB)**, or compressed **Large v3 Turbo (~473 MB, GPU)** with 1-click download and 1-click delete.
 - **Strict language lock + optional `+EN` toggle:** locks tightly onto the selected language (no cross-language drift), with a 1-click toggle to also understand mixed English words.
 - **16-sentence conversation memory & personal glossary:** keeps rolling context across turns, supports custom word overrides (`[fr>tr] term = translation`), and handles everyday spoken Turkish, French, and English slang & profanity naturally without censorship.
 - **Zero-jump live streaming (`LocalAgreement-2`), sentence stitching & dual-channel capture:** stabilizes live words without flickering backwards, merges short mid-sentence pauses, and captures System + Mic simultaneously with acoustic bleed & lexical echo filtering.
-- **Windows 11 Acrylic glass, 3-Card Quick Start & productivity tools:** native DWM Acrylic blur, 1-click presets (`Gaming / Discord`, `YouTube / Video`, `Meeting / Call`), click-a-word dictionary with Anki `.csv` export, one-click meeting brief, optional offline translation via local Ollama (`gemma3:4b`), and direct in-app SHA-256 verified auto-updates.
+- **Windows 11 Acrylic glass, Quick-Start Presets & productivity tools:** native DWM Acrylic blur, 1-click presets (`Gaming / Voice Chat`, `Video / Media`, `Meeting / Call`), click-a-word dictionary with Anki `.csv` export, one-click meeting brief, optional offline translation via local Ollama (`gemma3:4b`), and direct in-app SHA-256 verified auto-updates.
 
 <p align="center">
-  <img src="docs/island.png" alt="Dynamic Island mode" width="660" />
+  <img src="docs/compact.png" alt="Compact auto-collapse mode" width="660" />
 </p>
 
 <p align="center">
-  <img src="docs/netflix.png" alt="Pure Netflix / Gaming subtitle mode" width="660" />
+  <img src="docs/clean.png" alt="Clean borderless subtitle mode" width="660" />
 </p>
 
 <p align="center">

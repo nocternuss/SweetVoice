@@ -78,8 +78,6 @@ public partial class OverlayWindow : Window
 	private string _lastReplySpokenLang = "en";
 	private int _toastSeq;
 	private int _lockBadgeSeq;
-	private long _lastCrestTick;
-	private bool _crestTinted;
 	private Motion.Spring _levelSpring = Motion.Spring.At(0.0, 26.0);
 	private Motion.Spring _micSpring = Motion.Spring.At(0.0, 28.0);
 	private long _lastSpringTick;
@@ -341,12 +339,10 @@ public partial class OverlayWindow : Window
 		}
 		else if (theme == "White")
 		{
-			// W3 · Warm Alabaster
 			OuterRim.BorderThickness = new Thickness(1);
-			OuterRim.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(42, 68, 60, 50);
-			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.85), 224, 253);
-			byte aBot = (byte)Math.Clamp(aTop + 2, 228, 255);
-			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 250, 248, 245), Color.FromArgb(aBot, 243, 239, 233));
+			OuterRim.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(34, 0, 0, 0);
+			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.85), 232, 255);
+			GlassRoot.Background = ThemePalette.Solid(aTop, 248, 248, 250);
 			SheenOverlay.Visibility = Visibility.Collapsed;
 			TopSpecularLine.Visibility = Visibility.Visible;
 			HeaderChrome.Background = TransparentBrush;
@@ -354,12 +350,10 @@ public partial class OverlayWindow : Window
 		}
 		else if (theme == "Dark")
 		{
-			// D2 · Matte Graphite
 			OuterRim.BorderThickness = new Thickness(1);
 			OuterRim.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(32, 255, 255, 255);
-			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.82), 205, 252);
-			byte aBot = (byte)Math.Clamp(aTop + 3, 210, 255);
-			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 20, 21, 25), Color.FromArgb(aBot, 16, 17, 20));
+			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.82), 214, 255);
+			GlassRoot.Background = ThemePalette.Solid(aTop, 21, 22, 26);
 			SheenOverlay.Visibility = Visibility.Collapsed;
 			TopSpecularLine.Visibility = Visibility.Visible;
 			HeaderChrome.Background = TransparentBrush;
@@ -367,12 +361,11 @@ public partial class OverlayWindow : Window
 		}
 		else
 		{
-			// G1 · Smoked Liquid Glass
 			OuterRim.BorderThickness = new Thickness(1);
-			OuterRim.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(72, 255, 255, 255);
-			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * (isCinema ? 2.10 : 2.38)), 148, 224);
-			byte aBot = (byte)Math.Clamp(aTop + 16, 166, 240);
-			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 18, 22, 31), Color.FromArgb(aBot, 10, 13, 20));
+			OuterRim.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(68, 255, 255, 255);
+			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * (isCinema ? 2.15 : 2.42)), 156, 228);
+			byte aBot = (byte)Math.Clamp(aTop + 14, 172, 242);
+			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 20, 22, 29), Color.FromArgb(aBot, 13, 15, 21));
 			SheenOverlay.Visibility = Visibility.Visible;
 			TopSpecularLine.Visibility = Visibility.Visible;
 			HeaderChrome.Background = TransparentBrush;
@@ -1085,13 +1078,6 @@ public partial class OverlayWindow : Window
 			}
 		}
 
-		// Gently restore top specular crest to calm platinum after 4s of silence
-		if (_crestTinted && nowTick - _lastCrestTick > 4000)
-		{
-			_crestTinted = false;
-			TopSpecularLine.Background = (Brush)FindResource("TopSpecularHighlightBrush");
-		}
-
 		if (_cfg.DisplayMode == "Compact" && IsLoaded)
 		{
 			long now = Environment.TickCount64;
@@ -1364,20 +1350,7 @@ public partial class OverlayWindow : Window
 
 	private void TintTopCrestForSpeaker(int speakerId)
 	{
-		if (_cfg.DisplayMode == "Clean" || _cfg.ThemePreset == "HighContrast") return;
-		Color c = speakerId == HistoryRow.YouSpeakerId
-			? Color.FromRgb(163, 230, 53)
-			: HistoryRow.GetSpeakerColor(speakerId);
-		var grad = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
-		grad.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0));
-		grad.GradientStops.Add(new GradientStop(Color.FromArgb(165, c.R, c.G, c.B), 0.32));
-		grad.GradientStops.Add(new GradientStop(Color.FromArgb(225, c.R, c.G, c.B), 0.50));
-		grad.GradientStops.Add(new GradientStop(Color.FromArgb(165, c.R, c.G, c.B), 0.68));
-		grad.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1));
-		grad.Freeze();
-		TopSpecularLine.Background = grad;
-		_lastCrestTick = Environment.TickCount64;
-		_crestTinted = true;
+		// Keep top Fresnel glass crest optically neutral white instead of neon color bars
 	}
 
 	private async void ShowBriefToast(string label)

@@ -36,38 +36,38 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	private static readonly SolidColorBrush DefaultSpeakerBrush = Freeze(new SolidColorBrush(Color.FromRgb(203, 213, 225)));
 	private static readonly SolidColorBrush LightDefaultSpeakerBrush = Freeze(new SolidColorBrush(Color.FromRgb(87, 83, 78)));
 
-	// 3-Theme row surfaces: G1 Smoked Liquid Glass, D2 Matte Graphite, W3 Warm Alabaster
-	private static readonly Brush GlassActiveBg = FreezeGrad(Color.FromArgb(28, 255, 255, 255), Color.FromArgb(14, 255, 255, 255));
-	private static readonly SolidColorBrush GlassActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)));
-	private static readonly SolidColorBrush GlassSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(16, 255, 255, 255)));
-	private static readonly Brush GlassCleanBg = FreezeGrad(Color.FromArgb(216, 18, 22, 32), Color.FromArgb(232, 10, 13, 20));
-	private static readonly Brush GlassCleanBorder = FreezeGrad(Color.FromArgb(60, 255, 255, 255), Color.FromArgb(20, 255, 255, 255));
+	// 3-Theme row surfaces: Glass, Dark, White (typography-first hierarchy)
+	private static readonly SolidColorBrush GlassActiveBg = Freeze(new SolidColorBrush(Color.FromArgb(20, 255, 255, 255)));
+	private static readonly SolidColorBrush GlassActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)));
+	private static readonly SolidColorBrush GlassSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(14, 255, 255, 255)));
+	private static readonly Brush GlassCleanBg = FreezeGrad(Color.FromArgb(220, 20, 22, 29), Color.FromArgb(236, 13, 15, 21));
+	private static readonly Brush GlassCleanBorder = FreezeGrad(Color.FromArgb(52, 255, 255, 255), Color.FromArgb(18, 255, 255, 255));
 
-	private static readonly SolidColorBrush DarkActiveBg = Freeze(new SolidColorBrush(Color.FromRgb(28, 30, 36)));
-	private static readonly SolidColorBrush DarkActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)));
-	private static readonly SolidColorBrush DarkSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(12, 255, 255, 255)));
-	private static readonly SolidColorBrush DarkCleanBg = Freeze(new SolidColorBrush(Color.FromArgb(244, 20, 21, 25)));
-	private static readonly SolidColorBrush DarkCleanBorder = Freeze(new SolidColorBrush(Color.FromArgb(34, 255, 255, 255)));
+	private static readonly SolidColorBrush DarkActiveBg = Freeze(new SolidColorBrush(Color.FromRgb(30, 32, 38)));
+	private static readonly SolidColorBrush DarkActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(22, 255, 255, 255)));
+	private static readonly SolidColorBrush DarkSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(14, 255, 255, 255)));
+	private static readonly SolidColorBrush DarkCleanBg = Freeze(new SolidColorBrush(Color.FromArgb(246, 21, 22, 26)));
+	private static readonly SolidColorBrush DarkCleanBorder = Freeze(new SolidColorBrush(Color.FromArgb(30, 255, 255, 255)));
 
 	private static readonly SolidColorBrush WhiteActiveBg = Freeze(new SolidColorBrush(Color.FromRgb(255, 255, 255)));
-	private static readonly SolidColorBrush WhiteActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(28, 68, 60, 50)));
-	private static readonly SolidColorBrush WhiteSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(16, 68, 60, 50)));
-	private static readonly SolidColorBrush WhiteCleanBg = Freeze(new SolidColorBrush(Color.FromArgb(246, 250, 248, 245)));
-	private static readonly SolidColorBrush WhiteCleanBorder = Freeze(new SolidColorBrush(Color.FromArgb(38, 68, 60, 50)));
+	private static readonly SolidColorBrush WhiteActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(22, 0, 0, 0)));
+	private static readonly SolidColorBrush WhiteSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(14, 0, 0, 0)));
+	private static readonly SolidColorBrush WhiteCleanBg = Freeze(new SolidColorBrush(Color.FromArgb(248, 255, 255, 255)));
+	private static readonly SolidColorBrush WhiteCleanBorder = Freeze(new SolidColorBrush(Color.FromArgb(26, 0, 0, 0)));
 
-	private static readonly Brush CinemaRowBg = FreezeGrad(Color.FromArgb(176, 12, 15, 22), Color.FromArgb(196, 8, 10, 16));
+	private static readonly Brush CinemaRowBg = FreezeGrad(Color.FromArgb(180, 18, 20, 26), Color.FromArgb(200, 12, 14, 19));
 	private static readonly SolidColorBrush TransparentRowBrush = Freeze(new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)));
 
-	private static readonly SolidColorBrush ActiveFinalText = Freeze(new SolidColorBrush(Color.FromRgb(248, 250, 252)));
-	private static readonly SolidColorBrush ActiveLiveText = Freeze(new SolidColorBrush(Color.FromRgb(234, 240, 248)));
-	private static readonly SolidColorBrush SettledText = Freeze(new SolidColorBrush(Color.FromRgb(220, 224, 232)));
-	private static readonly SolidColorBrush OrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(162, 172, 190)));
-	private static readonly SolidColorBrush DarkTimeBrush = Freeze(new SolidColorBrush(Color.FromRgb(126, 134, 150)));
+	private static readonly SolidColorBrush ActiveFinalText = Freeze(new SolidColorBrush(Color.FromRgb(245, 245, 247)));
+	private static readonly SolidColorBrush ActiveLiveText = Freeze(new SolidColorBrush(Color.FromRgb(235, 235, 240)));
+	private static readonly SolidColorBrush SettledText = Freeze(new SolidColorBrush(Color.FromRgb(220, 222, 228)));
+	private static readonly SolidColorBrush OrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(152, 158, 171)));
+	private static readonly SolidColorBrush DarkTimeBrush = Freeze(new SolidColorBrush(Color.FromRgb(118, 125, 140)));
 
-	private static readonly SolidColorBrush WhiteActiveText = Freeze(new SolidColorBrush(Color.FromRgb(28, 25, 23)));
-	private static readonly SolidColorBrush WhiteSettledText = Freeze(new SolidColorBrush(Color.FromRgb(54, 49, 45)));
-	private static readonly SolidColorBrush WhiteOrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(87, 83, 78)));
-	private static readonly SolidColorBrush WhiteTimeBrush = Freeze(new SolidColorBrush(Color.FromRgb(120, 113, 108)));
+	private static readonly SolidColorBrush WhiteActiveText = Freeze(new SolidColorBrush(Color.FromRgb(29, 29, 31)));
+	private static readonly SolidColorBrush WhiteSettledText = Freeze(new SolidColorBrush(Color.FromRgb(58, 58, 60)));
+	private static readonly SolidColorBrush WhiteOrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(99, 99, 102)));
+	private static readonly SolidColorBrush WhiteTimeBrush = Freeze(new SolidColorBrush(Color.FromRgb(142, 142, 147)));
 	private static readonly Effect CinematicShadow = FreezeEffect(new DropShadowEffect { Color = Colors.Black, BlurRadius = 7, ShadowDepth = 1.5, Direction = 270, Opacity = 0.96 });
 
 	private static SolidColorBrush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
@@ -264,12 +264,12 @@ public sealed class HistoryRow : INotifyPropertyChanged
 		}
 	}
 
-	public Visibility StripeVis => _isCleanMode ? Visibility.Collapsed : Visibility.Visible;
+	public Visibility StripeVis => Visibility.Collapsed;
 	public HorizontalAlignment RowAlign => _isCleanMode ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
 	public TextAlignment TextAlign => _isCleanMode ? TextAlignment.Center : TextAlignment.Left;
-	public CornerRadius RowCorner => _isCleanMode ? new CornerRadius(12) : new CornerRadius(9);
-	public Thickness RowPad => _isCleanMode ? (_cleanNoBox ? new Thickness(12, 4, 12, 5) : new Thickness(18, 8, 18, 9)) : new Thickness(10, 7, 12, 8);
-	public Thickness RowMargin => _isCleanMode ? new Thickness(0, 0, 0, 7) : new Thickness(0, 0, 4, 4);
+	public CornerRadius RowCorner => _isCleanMode ? new CornerRadius(14) : new CornerRadius(11);
+	public Thickness RowPad => _isCleanMode ? (_cleanNoBox ? new Thickness(12, 4, 12, 5) : new Thickness(18, 7, 18, 8)) : new Thickness(12, 6.5, 12, 7);
+	public Thickness RowMargin => _isCleanMode ? new Thickness(0, 0, 0, 6) : new Thickness(0, 0, 2, 4);
 	public Thickness RowBorderThick => _isCleanMode ? (_cleanNoBox ? new Thickness(0) : new Thickness(1)) : (_isActive ? new Thickness(1) : new Thickness(0, 0, 0, 1));
 	public Effect? RowTextEffect => (_isCleanMode && _cleanNoBox) ? CinematicShadow : null;
 	private bool IsLightText => _themePreset == "White" && !(_isCleanMode && _cleanNoBox);

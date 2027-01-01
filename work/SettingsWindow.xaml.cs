@@ -41,7 +41,7 @@ public partial class SettingsWindow : Window
 		_preview=null;
 		_shownLevel=SignalFill.Width=0;
 		SignalLabel.Text=Loc.Get("checking_audio");
-		SignalLabel.Foreground=Brushes.LightSlateGray;
+		SignalLabel.Foreground=(Brush)TryFindResource("TextSecondaryBrush") ?? Brushes.Gray;
 		if(old!=null) await Task.Run(old.Dispose);
 		await Task.Delay(130);
 		if(version!=_previewVersion || _closed) return;
@@ -77,7 +77,7 @@ public partial class SettingsWindow : Window
 			_ when input.HasFrames=>"audio_quiet",
 			_=>"audio_missing"
 		};
-		SignalLabel.Foreground=input.HasSignal ? SignalFill.Background : Brushes.LightSteelBlue;
+		SignalLabel.Foreground=input.HasSignal ? SignalFill.Background : ((Brush)TryFindResource("TextSecondaryBrush") ?? Brushes.Gray);
 		SignalLabel.Text=Loc.Get(key)+(input.RouteState=="fallback"?" · "+Loc.Get("primary"):"");
 	}
 
@@ -311,9 +311,9 @@ public partial class SettingsWindow : Window
 		BtnDeleteSmall.Content = Loc.Get("btn_delete_model");
 		BtnDeleteTurbo.Content = Loc.Get("btn_delete_model");
 		LblThemePreset.Text = Loc.Get("lbl_theme_preset");
-		RbThemeGlass.Content = Loc.Get("theme_glass");
-		RbThemeDark.Content = Loc.Get("theme_dark");
-		RbThemeWhite.Content = Loc.Get("theme_white");
+		TxtThemeGlassLabel.Text = Loc.Get("theme_glass");
+		TxtThemeDarkLabel.Text = Loc.Get("theme_dark");
+		TxtThemeWhiteLabel.Text = Loc.Get("theme_white");
 		LblChkTrOnTop.Text = Loc.Get("lbl_line_order");
 		if (_pendingUpdate != null)
 		{
@@ -400,10 +400,10 @@ public partial class SettingsWindow : Window
 		TxtFooterEngine.Text = niceEngine;
 		var issue=SpeechCheck.ConfigurationIssue(preview);
 		ProbeNote.Text=issue ?? Loc.Get("probe_note");
-		ProbeNote.Foreground=issue==null ? Brushes.LightSteelBlue : Brushes.Orange;
+		ProbeNote.Foreground=issue==null ? ((Brush)TryFindResource("TextSecondaryBrush") ?? Brushes.Gray) : Brushes.Orange;
 		var dotBrush = new SolidColorBrush(issue != null
-			? Color.FromRgb(251, 191, 36)
-			: Color.FromRgb(52, 211, 153));
+			? Color.FromRgb(255, 159, 10)
+			: Color.FromRgb(52, 199, 89));
 		EngineStatusDot.Fill = dotBrush;
 		FooterEngineDot.Fill = dotBrush;
 		RefreshStatusCards(preview, resolved);
@@ -722,30 +722,27 @@ public partial class SettingsWindow : Window
 		}
 		else if (theme == "White")
 		{
-			// W3 · Warm Alabaster
-			PreviewSurface.Background = ThemePalette.Solid(252, 250, 248, 245);
-			PreviewSurface.BorderBrush = ThemePalette.Solid(44, 68, 60, 50);
+			PreviewSurface.Background = ThemePalette.Solid(255, 255, 255, 255);
+			PreviewSurface.BorderBrush = ThemePalette.Solid(28, 0, 0, 0);
 		}
 		else if (theme == "Dark")
 		{
-			// D2 · Matte Graphite
-			byte a = (byte)Math.Clamp((int)(op * 2.75), 210, 252);
-			PreviewSurface.Background = ThemePalette.Solid(a, 20, 21, 25);
-			PreviewSurface.BorderBrush = ThemePalette.Solid(32, 255, 255, 255);
+			byte a = (byte)Math.Clamp((int)(op * 2.75), 220, 255);
+			PreviewSurface.Background = ThemePalette.Solid(a, 30, 32, 38);
+			PreviewSurface.BorderBrush = ThemePalette.Solid(26, 255, 255, 255);
 		}
 		else
 		{
-			// G1 · Smoked Liquid Glass
-			byte aTop = (byte)Math.Clamp((int)(op * 2.05), 130, 216);
-			byte aBot = (byte)Math.Clamp(aTop + 18, 148, 234);
-			PreviewSurface.Background = ThemePalette.Grad(aTop, 22, 26, 36, aBot, 12, 15, 22);
-			PreviewSurface.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(64, 255, 255, 255);
+			byte aTop = (byte)Math.Clamp((int)(op * 2.10), 140, 224);
+			byte aBot = (byte)Math.Clamp(aTop + 16, 156, 240);
+			PreviewSurface.Background = ThemePalette.Grad(aTop, 20, 22, 29, aBot, 13, 15, 21);
+			PreviewSurface.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(56, 255, 255, 255);
 		}
 		string orig = "Attends, je suis juste derrière toi.";
 		string tr = Loc.Current == "tr" ? "Bekle, hemen arkandayım." : "Wait, I'm right behind you.";
 		bool lightText = theme == "White" && !cleanNoBox;
-		Brush origBr = lightText ? ThemePalette.Solid(255, 87, 83, 78) : ThemePalette.Solid(255, 162, 172, 190);
-		Brush trBr = lightText ? ThemePalette.Solid(255, 28, 25, 23) : Brushes.White;
+		Brush origBr = lightText ? ThemePalette.Solid(255, 99, 99, 102) : ThemePalette.Solid(255, 152, 158, 171);
+		Brush trBr = lightText ? ThemePalette.Solid(255, 29, 29, 31) : ThemePalette.Solid(255, 245, 245, 247);
 		var shadow = cleanNoBox ? new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 7, ShadowDepth = 1.5, Direction = 270, Opacity = 0.96 } : null;
 		PreviewLine1.Effect = shadow;
 		PreviewLine2.Effect = shadow;

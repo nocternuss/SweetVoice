@@ -438,6 +438,7 @@ internal static class LocalWhisperService
 			{
 				await foreach (SegmentData seg in processor.ProcessAsync(samples, ct).ConfigureAwait(false))
 				{
+					if (seg.NoSpeechProbability >= 0.72f) continue;
 					if (string.IsNullOrEmpty(detected) && !string.IsNullOrWhiteSpace(seg.Language))
 					{
 						detected = seg.Language.Trim().ToLowerInvariant();

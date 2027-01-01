@@ -122,6 +122,11 @@ partial class Checks {
     Check(SpeechTtsService.SplitIntoTtsChunks(new string('a', 120) + ". " + new string('b', 120), 150).Count == 2, "tts chunk split");
     Check(UpdateService.TryParseTagVersion("v1.1", out var v11) && v11 == new Version(1, 1, 0) && UpdateService.IsNewerVersion(v11, new Version(1, 0, 0)), "v1.1 newer than v1");
     Check(UpdateService.CurrentVersionShort == "1.1.0", "current version 1.1.0");
+    Check(TranslationEngine.IsHallucination("İzlediğiniz için teşekkür ederim.") &&
+          TranslationEngine.IsHallucination("Musique") &&
+          TranslationEngine.IsHallucination("Merci d’avoir regardé.") &&
+          !TranslationEngine.IsHallucination("Teşekkür ederim.") &&
+          !TranslationEngine.IsHallucination("Wait, I'm right behind you."), "whisper hallucination guard");
 
     Directory.Delete(dir);
  }

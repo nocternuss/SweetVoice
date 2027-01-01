@@ -89,11 +89,21 @@ public sealed partial class TranslationEngine : IDisposable
 	private AppSettings _cfg = new AppSettings();
 	private string _activeEngine = "DeepgramNova3";
 
-	// Common Whisper silence/noise hallucinations to filter out in chunked modes
-	private static readonly string[] WhisperHallucinations = new string[]
+	// Common Whisper silence/noise/video-caption hallucinations to filter out in chunked modes
+	private static readonly HashSet<string> WhisperHallucinations = new(StringComparer.Ordinal)
 	{
-		"thank you for watching", "thanks for watching", "subscribe", "subtitles by",
-		"sous-titres", "merci d'avoir regardé", "amara.org", "you", "bye.", "thank you."
+		"thank you for watching", "thanks for watching", "thank you for watching this video", "thanks for watching this video",
+		"please subscribe", "subscribe", "subscribe to my channel", "like and subscribe",
+		"subtitles by", "captioned by", "amara.org", "music", "applause", "laughter", "silence", "you",
+		"izlediğiniz için teşekkürler", "izlediğiniz için teşekkür ederim", "izlediğiniz için çok teşekkürler",
+		"izlediğiniz için çok teşekkür ederim", "videomu izlediğiniz için teşekkür ederim",
+		"videoyu izlediğiniz için teşekkürler", "abone olmayı unutmayın", "kanalıma abone olmayı unutmayın",
+		"kanalımıza abone olmayı unutmayın", "abone olun", "beğenmeyi unutmayın",
+		"bir sonraki videoda görüşmek üzere", "sonraki videoda görüşmek üzere",
+		"altyazı m.k", "altyazı", "müzik", "alkış",
+		"merci d'avoir regardé", "merci d'avoir regardé cette vidéo", "merci d'avoir suivi cette vidéo",
+		"merci de votre attention", "n'oubliez pas de vous abonner", "abonnez-vous",
+		"sous-titres", "sous-titrage", "musique", "applaudissements"
 	};
 
 	public bool IsPaused
@@ -1620,19 +1630,31 @@ public sealed partial class TranslationEngine : IDisposable
 		}
 	}
 
-	private static bool IsHallucination(string text)
+	internal static bool IsHallucination(string text)
 	{
 		string t = text.Trim();
 		if (t.Length <= 1) return true;
-		string lower = t.ToLowerInvariant().Trim('.', '!', '?', ' ', '…');
+		// Normalize Turkish dotted 'İ' (ToLowerInvariant leaves combining U+0307) & curly apostrophes
+		string lower = t.Replace('İ', 'i')
+			.Replace('’', '\'')
+			.Replace('‘', '\'')
+			.ToLowerInvariant()
+			.Replace("\u0307", "")
+			.Trim('.', '!', '?', ' ', '…', '-', '—', '"', '\'', '♪', '♫');
 		if (lower.Length == 0 || !lower.Any(char.IsLetterOrDigit)) return true;
-		if (lower is "izlediğiniz için teşekkürler" or "izlediğiniz için teşekkür ederim" or "altyazı m.k" or "abone olmayı unutmayın" or "merci d’avoir regardé cette vidéo" or "thank you for watching this video") return true;
-		foreach (string h in WhisperHallucinations)
+		if (WhisperHallucinations.Contains(lower)) return true;
+		if (lower.StartsWith("subtitles by", StringComparison.Ordinal) ||
+		    lower.StartsWith("sous-titres", StringComparison.Ordinal) ||
+		    lower.StartsWith("sous-titrage", StringComparison.Ordinal) ||
+		    lower.StartsWith("altyazı ", StringComparison.Ordinal) ||
+		    lower.Contains("amara.org", StringComparison.Ordinal) ||
+		    lower.Contains("izlediğiniz için teşekkür", StringComparison.Ordinal) ||
+		    lower.Contains("abone olmayı unutmayın", StringComparison.Ordinal) ||
+		    lower.Contains("merci d'avoir regardé", StringComparison.Ordinal) ||
+		    lower.Contains("thanks for watching", StringComparison.Ordinal) ||
+		    lower.Contains("thank you for watching", StringComparison.Ordinal))
 		{
-			if (lower == h || lower.StartsWith("subtitles by") || lower.StartsWith("sous-titres"))
-			{
-				return true;
-			}
+			return true;
 		}
 		return false;
 	}

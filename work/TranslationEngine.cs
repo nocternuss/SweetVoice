@@ -55,6 +55,9 @@ public sealed partial class TranslationEngine : IDisposable
 	private float _vadNoiseFloor = 0.0003f;
 	private int _partialUttId;
 	private int _lastPartialBytes;
+	private byte[]? _overlapTail;
+	private string _lastWhisperTranscript = "";
+	private readonly SpeechAcousticAnalyzer.SpeakerClusterState _localSpeakers = new();
 	private readonly SemaphoreSlim _partialSignal = new SemaphoreSlim(0, 1);
 	private (byte[] Wav, int UttId)? _pendingWhisperPartial;
 	private readonly object _partialLock = new object();
@@ -119,7 +122,7 @@ public sealed partial class TranslationEngine : IDisposable
 		_wsInvoker = new HttpMessageInvoker(TranslatorService.CreateFastIpv4Handler());
 	}
 
-	public void Start(AppSettings cfg, int sampleRate,bool paused=false)
+	public void Start(AppSettings cfg, int sampleRate, bool paused = false, bool configureTranslator = true)
 	{
 		Stop();
 		_cfg = cfg;
@@ -135,8 +138,11 @@ public sealed partial class TranslationEngine : IDisposable
 		_cts = new CancellationTokenSource();
 		CancellationToken ct = _cts.Token;
 
-		_translator.Configure(cfg);
-		_translator.PreWarm();
+		if (configureTranslator)
+		{
+			_translator.Configure(cfg);
+			_translator.PreWarm();
+		}
 
 		_pcmChannel = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(_activeEngine is "DeepgramNova3" or "SonioxRealtime" ? 128 : 3)
 		{
@@ -154,6 +160,9 @@ public sealed partial class TranslationEngine : IDisposable
 			_silenceBytes = _voiceBytes = 0;
 			_partialUttId = 0;
 			_lastPartialBytes = 0;
+			_overlapTail = null;
+			_lastWhisperTranscript = "";
+			_localSpeakers.Reset();
 			_vadNoiseFloor = 0.0003f;
 			if (_activeEngine is not ("DeepgramNova3" or "SonioxRealtime"))
 				_vadWatch=new Timer(_=>FlushIfIdle(ct),null,80,80);
@@ -582,7 +591,7 @@ public sealed partial class TranslationEngine : IDisposable
 				Environment.TickCount64-_lastVadFrame>=210) EndChunk();
 	}
 
-	private void EndChunk()
+	private void EndChunk(bool keepOverlap = false)
 	{
 		if(_voiceBytes>=1920)
 		{
@@ -590,7 +599,18 @@ public sealed partial class TranslationEngine : IDisposable
 			_partialUttId = 0;
 			_lastPartialBytes = 0;
 			lock (_partialLock) { _pendingWhisperPartial = null; }
-			byte[] wav = WrapWav(_vadBuf.ToArray());
+			byte[] raw = _vadBuf.ToArray();
+			// Keep 250 ms (8000 bytes @ 16kHz mono) overlap when forced to split mid-monologue so no word is chopped!
+			if (keepOverlap && _activeEngine == "FreeBuiltIn" && raw.Length >= 8000)
+			{
+				_overlapTail = new byte[8000];
+				Buffer.BlockCopy(raw, raw.Length - 8000, _overlapTail, 0, 8000);
+			}
+			else
+			{
+				_overlapTail = null;
+			}
+			byte[] wav = WrapWav(raw);
 			if (_activeEngine == "FreeBuiltIn") _chunkUttIds.Enqueue(reuseUtt);
 			_pcmChannel?.Writer.TryWrite(wav);
 		}
@@ -598,6 +618,7 @@ public sealed partial class TranslationEngine : IDisposable
 		{
 			_partialUttId = 0;
 			_lastPartialBytes = 0;
+			_overlapTail = null;
 		}
 		_vadBuf.SetLength(0);
 		_vadInSpeech=false;
@@ -632,8 +653,18 @@ public sealed partial class TranslationEngine : IDisposable
 			}
 			if(!_vadInSpeech)
 			{
-				while(_preRoll.TryDequeue(out var pre)) _vadBuf.Write(pre);
-				_preRollBytes=0;
+				if (_overlapTail != null && _activeEngine == "FreeBuiltIn")
+				{
+					_vadBuf.Write(_overlapTail);
+					_overlapTail = null;
+					_preRoll.Clear();
+					_preRollBytes = 0;
+				}
+				else
+				{
+					while(_preRoll.TryDequeue(out var pre)) _vadBuf.Write(pre);
+					_preRollBytes=0;
+				}
 				_vadInSpeech=true;
 				_partialUttId = _activeEngine == "FreeBuiltIn" ? Interlocked.Increment(ref _uttCounter) : 0;
 				_lastPartialBytes = 0;
@@ -651,9 +682,10 @@ public sealed partial class TranslationEngine : IDisposable
 			}
 			// 32 PCM bytes per millisecond. Prefer a short gap to a mid-word cut; cap nonstop speech at 2.4s for local Whisper.
 			int maxChunkBytes = _activeEngine == "FreeBuiltIn" ? 76800 : 96000;
+			bool hitCap = _vadBuf.Length >= maxChunkBytes;
 			if(_silenceBytes>=10240 || (_voiceBytes>=12800 && _silenceBytes>=7680)
 				|| (_vadBuf.Length>=41600 && _silenceBytes>=5120) || (_vadBuf.Length>=64000 && _silenceBytes>=2880)
-				|| _vadBuf.Length>=maxChunkBytes) EndChunk();
+				|| hitCap) EndChunk(keepOverlap: hitCap);
 		}
 	}
 
@@ -1737,6 +1769,12 @@ public sealed partial class TranslationEngine : IDisposable
 
 	private async Task ProcessFreeWavAsync(byte[] wav, int uttId, CancellationToken ct)
 	{
+		// Skip pure explosions, bass thumps, and white static before waking Whisper CPU!
+		if (!SpeechAcousticAnalyzer.IsLikelyHumanSpeech(wav, out float pitchHz, out float zcr))
+			return;
+
+		int speakerId = _localSpeakers.AssignSpeaker(pitchHz, zcr, Environment.TickCount64);
+
 		var (transcript, whisperLang) = await LocalWhisperService.TranscribeWavAsync(
 			wav,
 			_cfg.SourceIso,
@@ -1748,12 +1786,16 @@ public sealed partial class TranslationEngine : IDisposable
 		if (!string.IsNullOrWhiteSpace(transcript) && !IsHallucination(transcript))
 		{
 			ct.ThrowIfCancellationRequested();
+			string deduped = SpeechAcousticAnalyzer.DeduplicateOverlap(_lastWhisperTranscript, transcript);
+			_lastWhisperTranscript = transcript;
+			if (string.IsNullOrWhiteSpace(deduped)) return;
+
 			OnStatus?.Invoke(Loc.Get("whisper_ready"), false);
 			string detLang = _cfg.SourceIso is "en+fr" or "enfr-fast"
-				? LangDetector.Detect(transcript, "en+fr", whisperLang is "en" or "fr" ? whisperLang : "", _cfg.TargetIso)
-				: ResolveLanguage(transcript, whisperLang, 0.85);
+				? LangDetector.Detect(deduped, "en+fr", whisperLang is "en" or "fr" ? whisperLang : "", _cfg.TargetIso)
+				: ResolveLanguage(deduped, whisperLang, 0.85);
 			if (!ct.IsCancellationRequested && !_paused)
-				DispatchFinalTranslation(uttId, -1, detLang, transcript, ct);
+				DispatchFinalTranslation(uttId, speakerId, detLang, deduped, ct);
 		}
 	}
 

@@ -246,9 +246,9 @@ public partial class SettingsWindow : Window
 
 	private void ApplyLocalization()
 	{
-		Title = Loc.Get("win_settings_title") + " 5.0";
+		Title = Loc.Get("win_settings_title") + " 1.1";
 		TxtHeaderTitle.Text = Loc.Get("header_title");
-		TxtHeaderSub.Text = Loc.Current == "tr" ? "v5.0 · Yerel AI" : Loc.Current == "fr" ? "v5.0 · IA locale" : "v5.0 · Local AI";
+		TxtHeaderSub.Text = Loc.Current == "tr" ? "v1.1 · Yerel AI" : Loc.Current == "fr" ? "v1.1 · IA locale" : "v1.1 · Local AI";
 		TxtNavAudio.Text = Loc.Get("nav_audio");
 		TxtNavAppearance.Text = Loc.Get("nav_appearance");
 		TxtNavEngines.Text = Loc.Get("nav_engines");
@@ -541,7 +541,8 @@ public partial class SettingsWindow : Window
 		var items = VocabService.LoadAll();
 		VocabList.ItemsSource = items;
 		TxtVocabEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-		TxtVocabCount.Text = $"{items.Count}";
+		string unit = Loc.Current == "tr" ? "kelime" : Loc.Current == "fr" ? "mots" : "words";
+		TxtVocabCount.Text = $"{items.Count} {unit}";
 	}
 
 	private void BtnDeleteVocab_Click(object sender, RoutedEventArgs e)

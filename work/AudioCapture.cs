@@ -356,12 +356,27 @@ public sealed class AudioCapture : IDisposable
 				if (micCap == _loopback && !_disposed && !_stopping && e.BytesRecorded > 0)
 					ProcessWasapiFrame(e.Buffer, e.BytesRecorded, micFmt);
 			};
+			_loopback.RecordingStopped += (_, e) =>
+			{
+				if (!_disposed && !_stopping && e.Exception != null)
+				{
+					_ = Task.Run(async () =>
+					{
+						await Task.Delay(1000);
+						lock (_lifecycleLock) if (micCap == _loopback && !_disposed && !_stopping)
+						{
+							try { Start(_activeSourceId); } catch { _state = "unavailable"; }
+						}
+					});
+				}
+			};
 			_activeDevice = micDev;
 			try { DeviceName = Loc.Get("src_mic"); } catch { }
 			_activeDeviceId = micDev.ID ?? "";
 			_loopback.StartRecording();
 			Using20msBuffer = false;
 			_state = "device";
+			StartDefaultDeviceWatcher(_activeDeviceId, DataFlow.Capture);
 			return ActiveSampleRate;
 		}
 
@@ -485,7 +500,7 @@ public sealed class AudioCapture : IDisposable
 		},token);
 	}
 
-	private void StartDefaultDeviceWatcher(string initialDeviceId)
+	private void StartDefaultDeviceWatcher(string initialDeviceId, DataFlow flow = DataFlow.Render)
 	{
 		if (string.IsNullOrEmpty(initialDeviceId)) return;
 		var cts = new System.Threading.CancellationTokenSource();
@@ -499,7 +514,7 @@ public sealed class AudioCapture : IDisposable
 				{
 					await Task.Delay(2000, ct);
 					using MMDeviceEnumerator en = new MMDeviceEnumerator();
-					using MMDevice curDev = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+					using MMDevice curDev = en.GetDefaultAudioEndpoint(flow, flow == DataFlow.Capture ? Role.Communications : Role.Multimedia);
 					string curId = curDev.ID;
 					if (!string.IsNullOrEmpty(curId) && curId != initialDeviceId && !_disposed && !_stopping)
 					{

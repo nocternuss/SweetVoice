@@ -106,6 +106,27 @@ partial class Checks {
     Check(SummaryService.BuildLocalBrief(sampleRows,"en").Contains("2 lines") && SummaryService.BuildLocalBrief(sampleRows,"en").Contains("Soldan mı gidelim?"),"local brief builder");
     Check(VocabService.BuildAnkiCsv(new[]{new VocabEntry("chelou","weird","fr","en","C'est chelou",DateTime.UtcNow)}).Contains("\"chelou\",\"weird\""),"anki csv export");
     Check(sampleRows[1].SpeakerBrush!=sampleRows[0].SpeakerBrush,"you speaker distinct color");
+    // v5.1 Acoustic speech/noise VAD, local F0 speaker clustering, overlap dedup, case-insensitive MT cache
+    byte[] MakeTonePcm(double hz, double amp, int ms){
+      int n=16*ms; byte[] b=new byte[n*2];
+      for(int i=0;i<n;i++){short s=(short)(Math.Clamp(amp*Math.Sin(2*Math.PI*hz*i/16000.0),-1,1)*32767); b[i*2]=(byte)(s&0xFF); b[i*2+1]=(byte)((s>>8)&0xFF);}
+      return b;
+    }
+    Check(SpeechAcousticAnalyzer.IsLikelyHumanSpeech(MakeTonePcm(220,0.2,300),out float f0Low,out float zLow) && f0Low>180 && f0Low<260,"speech F0 voice detected");
+    Check(!SpeechAcousticAnalyzer.IsLikelyHumanSpeech(MakeTonePcm(35,0.3,300),out _,out _),"reject sub-bass explosion");
+    Check(!SpeechAcousticAnalyzer.IsLikelyHumanSpeech(MakeTonePcm(7600,0.2,300),out _,out _),"reject ultrasonic hiss");
+    var spkCluster=new SpeechAcousticAnalyzer.SpeakerClusterState();
+    int sA1=spkCluster.AssignSpeaker(115f,0.06f,1000);
+    int sA2=spkCluster.AssignSpeaker(122f,0.07f,2000);
+    int sB1=spkCluster.AssignSpeaker(245f,0.14f,3000);
+    Check(sA1==0 && sA2==0 && sB1==1,"local speaker F0 clustering separates voices");
+    Check(SpeechAcousticAnalyzer.DeduplicateOverlap("Wait behind the door right now","right now I see them")=="I see them","overlap dedup");
+    using(var ciSvc=new TranslatorService(new Mock{Delay=false})){
+      ciSvc.Configure(new AppSettings{NaturalColloquial=false});
+      var m1=ciSvc.TranslateAsync("Hold the line.","en","tr",true,CancellationToken.None).GetAwaiter().GetResult();
+      var m2=ciSvc.TranslateAsync("hold the line","en","tr",true,CancellationToken.None).GetAwaiter().GetResult();
+      Check(m1.Success && m2.Success && m2.ElapsedMs==0,"case-insensitive MT cache");
+    }
 
     // Speaker overlap / interruption test: Speaker 1 jumps in mid-draft over Speaker 0 at lower confidence!
     var ovRows=new List<(int id,int spk,string lang,string text,bool final)>();
@@ -283,7 +304,7 @@ partial class Checks {
     foreach(var lang in new[]{"en","tr","fr"}){
       cfg.UiLanguage=lang; Loc.Current=lang;
       var settings=new SettingsWindow(cfg,true);
-      Check(settings.Title.Contains("5.0") && settings.BtnProbe.Content.ToString().Length>0,"visible version "+lang);
+      Check(settings.Title.Contains("1.1") && settings.BtnProbe.Content.ToString().Length>0,"visible version "+lang);
       Render(settings,"Settings-"+lang,settings.Width,settings.Height);
       settings.SelectTab(2);
       settings.ApiDrawer.Visibility=Visibility.Visible;

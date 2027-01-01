@@ -36,7 +36,7 @@
                 </Canvas>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Name="TxtHeaderTitle" Text="Live Subtitles" Foreground="#F4F6FA" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Name="TxtHeaderSub" Text="v5.0 · Local AI" Foreground="#6B7486" FontSize="10" Margin="0,-1,0,0" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Name="TxtHeaderSub" Text="v1.1 · Local AI" Foreground="#6B7486" FontSize="10" Margin="0,-1,0,0" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
               </StackPanel>
             </Grid>

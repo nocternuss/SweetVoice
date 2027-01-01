@@ -256,7 +256,7 @@ public sealed class TranslatorService : IDisposable
 		// High-accuracy cloud boost on final utterances: DeepL > Groq AI > Gemini AI
 		if (isFinal && _naturalMode && HasPremiumCloudAi)
 		{
-			string premKey = $"PREM|{src}|{tgt}|{GetContextPromptSnippet()}|{NormalizeCacheKey(text)}";
+			string premKey = $"PREM|{src}|{tgt}|{GetContextPromptSnippet()}|{NormalizeCacheLookupKey(text)}";
 			if (_cache.TryGetValue(premKey, out TranslationResult? cachedPrem))
 			{
 				return cachedPrem with { ElapsedMs = 0 };
@@ -292,7 +292,7 @@ public sealed class TranslatorService : IDisposable
 		}
 
 		string mtInput = SlangNaturalizer.PreProcess(text, effectiveHint, applyColloquialSlang: _naturalMode);
-		string cacheKey = $"{_naturalMode}|{src}|{tgt}|{NormalizeCacheKey(mtInput)}";
+		string cacheKey = $"{_naturalMode}|{src}|{tgt}|{NormalizeCacheLookupKey(mtInput)}";
 		if (_cache.TryGetValue(cacheKey, out TranslationResult? cached))
 		{
 			if (isFinal) PushContext(text,cached.TranslatedText);
@@ -789,6 +789,11 @@ public sealed class TranslatorService : IDisposable
 	private static string NormalizeCacheKey(string text)
 	{
 		return WhitespaceRx.Replace(text.Trim(), " ");
+	}
+
+	private static string NormalizeCacheLookupKey(string text)
+	{
+		return WhitespaceRx.Replace(text.Trim(), " ").TrimEnd('.').ToLowerInvariant();
 	}
 
 	private void PutCache(string key, TranslationResult val)

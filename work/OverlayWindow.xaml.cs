@@ -65,6 +65,9 @@ public partial class OverlayWindow : Window
 	private float _lastB1, _lastB2, _lastB3, _lastB4;
 
 	private const double DrawerExtraHeight = 40.0;
+	private const double ReplyExtraHeight = 56.0;
+
+	private double ExtraChromeHeight => (_isHistoryOpen ? DrawerExtraHeight : 0.0) + (_isReplyOpen ? ReplyExtraHeight : 0.0);
 
 	public OverlayWindow(AppSettings cfg)
 	{
@@ -617,7 +620,13 @@ public partial class OverlayWindow : Window
 				NaturalColloquial = _cfg.NaturalColloquial,
 				UseSmallWhisperModel = _cfg.UseSmallWhisperModel
 			};
-			micAudio.OnAudioChunk += (native, sr, pcm16k, rms) => micEngine.PushAudio(native, sr, pcm16k, rms);
+			// Acoustic echo-leak gate: when speakers play loud remote audio, suppress weak mic bleed so it never double-prints as "You"
+			micAudio.OnAudioChunk += (native, sr, pcm16k, rms) =>
+			{
+				float sysLvl = _audio.CurrentLevel;
+				float gatedRms = (sysLvl > 0.24f && rms < sysLvl * 0.075f) ? 0f : rms;
+				micEngine.PushAudio(native, sr, pcm16k, gatedRms);
+			};
 			micEngine.OnSubtitle += upd =>
 			{
 				Dispatcher.BeginInvoke(() =>
@@ -639,7 +648,7 @@ public partial class OverlayWindow : Window
 				});
 			};
 			int sr = micAudio.Start("mic:default");
-			micEngine.Start(micCfg, sr, _isPaused);
+			micEngine.Start(micCfg, sr, _isPaused, configureTranslator: false);
 			_micAudio = micAudio;
 			_micEngine = micEngine;
 		}
@@ -1150,11 +1159,16 @@ public partial class OverlayWindow : Window
 	{
 		_isReplyOpen = BtnReplyToggle.IsChecked == true;
 		ReplyBar.Visibility = _isReplyOpen ? Visibility.Visible : Visibility.Collapsed;
+		Height = _collapsedHeight + ExtraChromeHeight;
 		UpdateReplyDirectionLabel();
 		if (_isReplyOpen)
 		{
 			AnimateHeaderOpacity(1.0);
 			TxtReplyInput.Focus();
+		}
+		else if (!_mouseInside && !_isHistoryOpen)
+		{
+			AnimateHeaderOpacity(_cfg.DisplayMode == "Cinema" ? 0.0 : 0.24);
 		}
 	}
 
@@ -1345,9 +1359,10 @@ public partial class OverlayWindow : Window
 	private void ResizeBottom_DragDelta(object sender, DragDeltaEventArgs e)
 	{
 		if (_isLocked) return;
-		double minH = _isHistoryOpen ? (MinHeight + DrawerExtraHeight) : MinHeight;
-		Height = Math.Clamp(Height + e.VerticalChange, minH, _isHistoryOpen ? 680.0 : 640.0);
-		_collapsedHeight = _isHistoryOpen ? (Height - DrawerExtraHeight) : Height;
+		double extra = ExtraChromeHeight;
+		double minH = MinHeight + extra;
+		Height = Math.Clamp(Height + e.VerticalChange, minH, 640.0 + extra);
+		_collapsedHeight = Height - extra;
 		SaveBounds();
 	}
 
@@ -1370,15 +1385,15 @@ public partial class OverlayWindow : Window
 	{
 		_isHistoryOpen = BtnToggleHistory.IsChecked == true;
 		HistoryDrawer.Visibility = _isHistoryOpen ? Visibility.Visible : Visibility.Collapsed;
-		Height = _isHistoryOpen ? (_collapsedHeight + DrawerExtraHeight) : _collapsedHeight;
+		Height = _collapsedHeight + ExtraChromeHeight;
 		if (_isHistoryOpen)
 		{
 			AnimateHeaderOpacity(1.0);
 			FeedScroll.ScrollToEnd();
 		}
-		else if (!_mouseInside)
+		else if (!_mouseInside && !_isReplyOpen)
 		{
-			AnimateHeaderOpacity(0.24);
+			AnimateHeaderOpacity(_cfg.DisplayMode == "Cinema" ? 0.0 : 0.24);
 		}
 	}
 

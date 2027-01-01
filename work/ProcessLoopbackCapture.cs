@@ -257,7 +257,7 @@ internal sealed class ProcessLoopbackCapture : IDisposable
 
 			while (_running)
 			{
-				Thread.Sleep(10);
+				Thread.Sleep(8);
 				while (_running)
 				{
 					Marshal.ThrowExceptionForHR(capture.GetNextPacketSize(out uint nextFrames));
@@ -273,11 +273,16 @@ internal sealed class ProcessLoopbackCapture : IDisposable
 						byte[] pcm = new byte[byteCount];
 						float rms = 0f;
 
-						if (stereo.Length<byteCount) Array.Resize(ref stereo,byteCount);
-						// Two float samples per output mono Int16.
-						if ((bufFlags & 2u) == 0 && data != IntPtr.Zero) Marshal.Copy(data,stereo,0,byteCount);
-						else Array.Clear(stereo,0,byteCount);
+						// Fast-path for WASAPI SILENT frames: advance AGC idle-decay cleanly without per-sample math!
+						if ((bufFlags & 2u) != 0 || data == IntPtr.Zero)
 						{
+							_dsp.ProcessSilence((int)framesToRead);
+						}
+						else
+						{
+							if (stereo.Length<byteCount) Array.Resize(ref stereo,byteCount);
+							// Two float samples per output mono Int16.
+							Marshal.Copy(data,stereo,0,byteCount);
 							double rawSumSq = 0.0;
 							double boostedSumSq = 0.0;
 							for (int i = 0; i < byteCount; i += 2)

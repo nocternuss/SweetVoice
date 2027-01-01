@@ -56,8 +56,9 @@ internal sealed class VoiceDspChain
 	private float _airZ1, _airZ2;
 	private bool _airEnabled;
 
-	// Noise-aware gated AGC state
+	// Noise-aware gated AGC state (transient-immune RMS-blended envelope for multi-speaker stability)
 	private float _speechEnv = 0.06f;
+	private float _rmsSqEnv = 0.002f;
 	private float _noiseFloor = 0.0012f;
 	private float _agcGain = 1.0f;
 	private int _silentSamples;
@@ -88,6 +89,7 @@ internal sealed class VoiceDspChain
 		_airZ1 = 0f;
 		_airZ2 = 0f;
 		_speechEnv = 0.045f;
+		_rmsSqEnv = 0.002f;
 		_noiseFloor = 0.0006f;
 		_agcGain = 1.0f;
 		_silentSamples = 0;
@@ -218,20 +220,28 @@ internal sealed class VoiceDspChain
 		if (isSpeech)
 		{
 			_silentSamples = 0;
-			float envRate = abs > _speechEnv ? _envAttack : _envRelease;
-			_speechEnv += envRate * (abs - _speechEnv);
+			// Multi-speaker protection: blend 20ms RMS with transient-clamped envelope so sudden plosives,
+			// gunshots, or a loud Speaker A spike don't slam gain down and crush a quiet overlapping Speaker B!
+			_rmsSqEnv += _envAttack * (sig * sig - _rmsSqEnv);
+			float rmsMag = MathF.Sqrt(MathF.Max(0f, _rmsSqEnv)) * 1.414f;
+			float clampedAbs = MathF.Min(abs, _speechEnv * 3.2f + 0.045f);
+			float detector = MathF.Max(rmsMag, clampedAbs * 0.65f);
+			float envRate = detector > _speechEnv ? _envAttack : _envRelease;
+			_speechEnv += envRate * (detector - _speechEnv);
 
 			// Up to 13.5x (+22.6 dB) clean lift in Whisper Boost mode (6x standard) — lifts whispers cleanly without squashing overlapping voices!
 			float targetLevel = _whisperBoost ? 0.20f : 0.18f;
 			float envFloor = _whisperBoost ? 0.0080f : 0.012f;
 			float maxGain = _whisperBoost ? 13.5f : 6.0f;
-			float targetGain = Math.Clamp(targetLevel / Math.Max(_speechEnv, envFloor), 0.5f, maxGain);
+			// Floor gain at 0.68x (instead of 0.50x) so loud bursts rely on smooth soft-knee limiter rather than crushing quiet voices
+			float targetGain = Math.Clamp(targetLevel / Math.Max(_speechEnv, envFloor), 0.68f, maxGain);
 			float gRate = targetGain < _agcGain ? _gainAttack : _gainRelease;
 			_agcGain += gRate * (targetGain - _agcGain);
 		}
 		else
 		{
 			_silentSamples++;
+			_rmsSqEnv += _envRelease * (sig * sig - _rmsSqEnv);
 			// Relax speech envelope promptly during silence (35ms) so a whisper right after a shout gets full lift!
 			if (_silentSamples > (_configuredSr / 28))
 			{

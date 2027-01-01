@@ -18,10 +18,11 @@ Download `CanliCeviri.exe` from the [latest release](https://github.com/nocternu
 
 ## What it does
 
-- **Dual-channel capture (System + Mic):** listen to Discord, Zoom, Meet, a browser, or a game AND your own microphone at the same time — your lines show up labeled `You` in the same feed.
+- **Multi-speaker audio pipeline:** RMS-blended transient-immune AGC prevents loud voices or game explosions from crushing quieter talkers; spectral speech gating skips pure bass/static noise; local pitch clustering separates speakers (`S1`, `S2`) even offline without API keys.
+- **Dual-channel capture (System + Mic):** listen to Discord, Zoom, Meet, a browser, or a game AND your own microphone at the same time — with echo-leak gating and your lines labeled `You`.
 - **Click-a-word dictionary & Anki export:** click any word in the original subtitle line for an instant translation popup, save it to your Vocabulary tab, and export to Anki (`.csv`).
-- **Quick-reply translator:** open the reply bar at the bottom of the overlay, type in your language, press Enter — it translates into the conversation's language and copies straight to your clipboard.
-- **One-click meeting brief:** click `Summarize` in the Notes drawer to get a structured summary of the conversation (uses Groq/Gemini if configured, or builds a clean local brief offline).
+- **Quick-reply translator:** open the reply bar at the bottom of the overlay, type in your language, press Enter — it translates into the conversation language and copies straight to your clipboard.
+- **One-click meeting brief:** click `Summarize` in the Notes drawer for a structured summary (uses Groq/Gemini if configured, or builds a clean local brief offline).
 - **17 source languages + automatic English handling:** mixed English words inside French, Turkish, German, etc. are understood naturally. Picking **English** uses a dedicated English-only pipeline.
 - **Custom names & terms:** add friends' names or jargon so speech recognition gets them right.
 - **Clean overlay modes:** switch between **Feed** and **Cinema** (auto-hiding minimal captions), click any speaker label to rename them, toggle translation-on-top, snap to screen edges, or switch between Carbon, Cinema Glass, and High Contrast themes.

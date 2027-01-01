@@ -26,7 +26,7 @@ internal static class UpdateService
 	private const long MinValidExeBytes = 10L * 1024L * 1024L;
 
 	internal static Version CurrentVersion =>
-		Assembly.GetExecutingAssembly().GetName().Version ?? new Version(4, 0, 0, 0);
+		Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 1, 0, 0);
 
 	internal static string CurrentVersionShort
 	{
@@ -206,6 +206,7 @@ internal static class UpdateService
 			int pid = Environment.ProcessId;
 			string script = $"""
 				@echo off
+				chcp 65001 >NUL
 				setlocal
 				:wait
 				tasklist /FI "PID eq {pid}" 2>NUL | find /I "{pid}" >NUL
@@ -221,7 +222,8 @@ internal static class UpdateService
 				start "" "{currentExe}"
 				del "%~f0" >NUL 2>&1
 				""";
-			await File.WriteAllTextAsync(cmdPath, script, ct).ConfigureAwait(false);
+			// Write UTF-8 WITHOUT BOM so cmd.exe + chcp 65001 handles Turkish/Unicode usernames cleanly!
+			await File.WriteAllTextAsync(cmdPath, script, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false), ct).ConfigureAwait(false);
 			Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{cmdPath}\"")
 			{
 				CreateNoWindow = true,

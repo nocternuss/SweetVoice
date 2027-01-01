@@ -280,9 +280,10 @@ internal static class LocalWhisperService
 				.WithLanguage(whisperLang)
 				.WithThreads(threads)
 				.WithNoContext()
-				.WithSingleSegment()
 				.WithNoSpeechThreshold(isPartial ? 0.60f : 0.52f)
 				.WithTemperature(0.0f);
+			// Single-segment only for fast partials; let finals segment naturally when 2 speakers talk back-to-back!
+			if (isPartial) builder.WithSingleSegment();
 
 			string prompt = BuildPrompt(lockedIso, customNames);
 			if (prompt.Length > 0) builder.WithPrompt(prompt);

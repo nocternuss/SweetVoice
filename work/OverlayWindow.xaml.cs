@@ -42,9 +42,11 @@ public partial class OverlayWindow : Window
 	private static readonly SolidColorBrush StatusErrHaloBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(48, 255, 95, 87));
 	private static readonly SolidColorBrush StatusPausedBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(122, 132, 150));
 	private static readonly SolidColorBrush StatusPausedHaloBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(26, 122, 132, 150));
-	private static readonly SolidColorBrush CleanHoverBarBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(228, 6, 8, 13));
+	private static readonly SolidColorBrush CleanHoverBarBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(228, 16, 18, 24));
+	private static readonly SolidColorBrush CleanHoverBarLightBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(238, 248, 248, 250));
 	private static readonly SolidColorBrush TransparentBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(0, 0, 0, 0));
-	private static readonly Brush WaveLiveBrush = FreezeLinear(Color.FromRgb(226, 232, 240), Color.FromRgb(48, 209, 88));
+	private static readonly Brush WaveLiveBrush = FreezeLinear(Color.FromRgb(226, 232, 240), Color.FromRgb(52, 199, 89));
+	private static readonly Brush LightWaveLiveBrush = FreezeLinear(Color.FromRgb(56, 56, 62), Color.FromRgb(31, 157, 69));
 	private static readonly SolidColorBrush[] WaveIdleBrushes =
 	{
 		FreezeBrush(System.Windows.Media.Color.FromArgb(104, 210, 224, 245)),
@@ -55,6 +57,20 @@ public partial class OverlayWindow : Window
 		FreezeBrush(System.Windows.Media.Color.FromArgb(158, 226, 236, 250)),
 		FreezeBrush(System.Windows.Media.Color.FromArgb(104, 210, 224, 245))
 	};
+	private static readonly SolidColorBrush[] LightWaveIdleBrushes =
+	{
+		FreezeBrush(System.Windows.Media.Color.FromArgb(88, 29, 29, 31)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(132, 29, 29, 31)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(186, 29, 29, 31)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(230, 29, 29, 31)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(186, 29, 29, 31)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(132, 29, 29, 31)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(88, 29, 29, 31))
+	};
+	private SolidColorBrush CleanBarBrush => ThemePalette.IsLight(_cfg.ThemePreset) ? CleanHoverBarLightBrush : CleanHoverBarBrush;
+	private double IdleHeaderOpacity => _cfg.DisplayMode is "Cinema" or "Clean" ? 0.0 : 0.78;
+	private long _loadedTick;
+	private bool _summaryOpen;
 	private static readonly float[] WaveWeights = { 0.42f, 0.72f, 0.94f, 1.0f, 0.94f, 0.72f, 0.42f };
 
 	private static SolidColorBrush FreezeBrush(System.Windows.Media.Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
@@ -98,10 +114,14 @@ public partial class OverlayWindow : Window
 	private readonly float[] _lastBars = new float[7];
 	private Border[] _waveBars = Array.Empty<Border>();
 
-	private const double DrawerExtraHeight = 40.0;
+	private const double DrawerExtraHeight = 44.0;
+	private const double SummaryExtraHeight = 128.0;
 	private const double ReplyExtraHeight = 56.0;
+	private const double ReplyOutputExtraHeight = 26.0;
 
-	private double ExtraChromeHeight => (_isHistoryOpen ? DrawerExtraHeight : 0.0) + (_isReplyOpen ? ReplyExtraHeight : 0.0);
+	private double ExtraChromeHeight =>
+		(_isHistoryOpen ? DrawerExtraHeight + (_summaryOpen ? SummaryExtraHeight : 0.0) : 0.0) +
+		(_isReplyOpen ? ReplyExtraHeight + (TxtReplyOutput?.Visibility == Visibility.Visible ? ReplyOutputExtraHeight : 0.0) : 0.0);
 
 	public OverlayWindow(AppSettings cfg)
 	{
@@ -178,6 +198,7 @@ public partial class OverlayWindow : Window
 
 	private void OverlayWindow_Loaded(object sender, RoutedEventArgs e)
 	{
+		_loadedTick = Environment.TickCount64;
 		Win32Helper.SetOverlayStyle(this, clickThrough: false);
 		Win32Helper.SetCaptureExcluded(this, _cfg.HideFromCapture);
 		Win32Helper.KeepTopMost(this);
@@ -294,14 +315,15 @@ public partial class OverlayWindow : Window
 	private void UpdateHeaderLayout()
 	{
 		double w = HoverToolbar.ActualWidth;
-		if (w <= 0) w = ActualWidth > 0 ? ActualWidth - 20 : Width - 20;
+		if (w <= 0) w = ActualWidth > 0 ? ActualWidth - 24 : Width - 24;
 
-		// Collapse audio text cleanly to icon-only below 565px so Row 0 pills NEVER collide with right buttons!
-		bool hideAudioLabel = w < 565;
+		// Collapse secondary controls cleanly on narrow widths so Row 0 NEVER collides or clips!
+		bool hideAudioLabel = w < 595;
 		if (TxtAudioPill != null) TxtAudioPill.Visibility = hideAudioLabel ? Visibility.Collapsed : Visibility.Visible;
+		if (BtnCopyLast != null) BtnCopyLast.Visibility = (!_isCompactCollapsed && w < 520) ? Visibility.Collapsed : Visibility.Visible;
 
-		// Dock status readout to Row 1 when below 650px (non-collapsed) so nothing ever truncates or overlaps!
-		bool secondRow = !_isCompactCollapsed && w < 650;
+		// Dock status readout to Row 1 below 680px (non-collapsed) so nothing ever truncates or overlaps
+		bool secondRow = !_isCompactCollapsed && w < 680;
 		if (TxtStatusInline != null) TxtStatusInline.Visibility = secondRow ? Visibility.Collapsed : Visibility.Visible;
 		TxtStatus.Visibility = secondRow ? Visibility.Visible : Visibility.Collapsed;
 	}
@@ -334,7 +356,7 @@ public partial class OverlayWindow : Window
 			TopSpecularLine.Visibility = Visibility.Collapsed;
 			ResizeGrip.Visibility = _mouseInside ? Visibility.Visible : Visibility.Collapsed;
 			bool showBar = _mouseInside || _isReplyOpen || _isHistoryOpen || _isPaused || _hasError || TunePopup.IsOpen;
-			HeaderChrome.Background = showBar ? (theme == "White" ? ThemePalette.Solid(244, 250, 248, 245) : CleanHoverBarBrush) : TransparentBrush;
+			HeaderChrome.Background = showBar ? CleanBarBrush : TransparentBrush;
 			HoverToolbar.Opacity = showBar ? 1.0 : 0.0;
 		}
 		else if (theme == "White")
@@ -372,6 +394,7 @@ public partial class OverlayWindow : Window
 			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
 		ApplyGlassBackdrop();
+		RefreshWaveBrushes();
 		Win32Helper.SetCaptureExcluded(this, _cfg.HideFromCapture);
 		MicMeterPanel.Visibility = _cfg.IncludeMic && !_cfg.AudioSourceId.Equals("mic:default", StringComparison.OrdinalIgnoreCase)
 			? Visibility.Visible
@@ -403,9 +426,37 @@ public partial class OverlayWindow : Window
 	private void ApplyGlassBackdrop()
 	{
 		string theme = ThemePalette.Normalize(_cfg.ThemePreset);
-		bool blurOn = _cfg.EnableGlassBlur && theme == "Glass" && _cfg.DisplayMode != "Clean";
+		bool blurOn = _cfg.EnableGlassBlur && theme == "Glass" && _cfg.DisplayMode != "Clean" && !_isCompactCollapsed;
 		byte alpha = (byte)Math.Clamp((int)(_cfg.OpacityPct * (_cfg.DisplayMode == "Cinema" ? 1.25 : 1.55)), 54, 168);
 		Win32Helper.SetGlassBlur(this, blurOn, alpha, 14, 18, 26);
+	}
+
+	private void RefreshWaveBrushes()
+	{
+		bool light = ThemePalette.IsLight(_cfg.ThemePreset);
+		var idle = light ? LightWaveIdleBrushes : WaveIdleBrushes;
+		var live = light ? LightWaveLiveBrush : WaveLiveBrush;
+		for (int i = 0; i < _waveBars.Length; i++)
+			_waveBars[i].Background = _waveWasActive ? live : idle[i];
+	}
+
+	private void ClearWindowBoundAnimations()
+	{
+		BeginAnimation(Window.WidthProperty, null);
+		BeginAnimation(Window.HeightProperty, null);
+		BeginAnimation(Window.LeftProperty, null);
+		BeginAnimation(Window.TopProperty, null);
+	}
+
+	private void AnimateBoundProperty(DependencyProperty prop, double target)
+	{
+		var anim = new DoubleAnimation(target, Motion.Morph)
+		{
+			EasingFunction = Motion.EaseOut,
+			FillBehavior = FillBehavior.Stop
+		};
+		anim.Completed += (_, _) => SetValue(prop, target);
+		BeginAnimation(prop, anim);
 	}
 
 	private void ApplyCinemaVisibility()
@@ -457,35 +508,33 @@ public partial class OverlayWindow : Window
 		double targetLeft = Math.Clamp(centerX - targetW * 0.5, wa.Left, wa.Right - targetW);
 
 		MinHeight = collapsed ? 42.0 : 130.0;
-		MinWidth = collapsed ? 260.0 : 460.0;
+		MinWidth = collapsed ? 260.0 : 480.0;
 		OuterRim.MaxWidth = collapsed ? pillWidth : double.PositiveInfinity;
 		OuterRim.HorizontalAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
-		OuterRim.CornerRadius = new CornerRadius(collapsed ? 22 : 18);
-		GlassRoot.CornerRadius = new CornerRadius(collapsed ? 21 : 17);
-		SheenOverlay.CornerRadius = new CornerRadius(collapsed ? 21 : 17);
-		HeaderChrome.Margin = collapsed ? new Thickness(10, 3, 10, 3) : new Thickness(8, 3, 8, 2);
+		OuterRim.CornerRadius = new CornerRadius(collapsed ? 22 : 16);
+		GlassRoot.CornerRadius = new CornerRadius(collapsed ? 21 : 15);
+		SheenOverlay.CornerRadius = new CornerRadius(collapsed ? 21 : 15);
+		HeaderChrome.Margin = collapsed ? new Thickness(10, 3, 10, 3) : new Thickness(10, 3, 10, 1);
 		BtnAudioPill.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
 		ToolbarButtons.Visibility = collapsed || _isLocked ? Visibility.Collapsed : Visibility.Visible;
 		SubtitleArea.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
 		ResizeGrip.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+		ApplyGlassBackdrop();
 		UpdateHeaderLayout();
 
 		if (animate && IsLoaded)
 		{
-			BeginAnimation(Window.HeightProperty, new DoubleAnimation(targetH, Motion.Morph) { EasingFunction = Motion.EaseOut });
-			BeginAnimation(Window.WidthProperty, new DoubleAnimation(targetW, Motion.Morph) { EasingFunction = Motion.EaseOut });
+			AnimateBoundProperty(Window.HeightProperty, targetH);
+			AnimateBoundProperty(Window.WidthProperty, targetW);
 			if (Math.Abs(targetLeft - Left) > 0.5)
-				BeginAnimation(Window.LeftProperty, new DoubleAnimation(targetLeft, Motion.Morph) { EasingFunction = Motion.EaseOut });
+				AnimateBoundProperty(Window.LeftProperty, targetLeft);
 			if (bottomAnchored && Math.Abs(targetTop - Top) > 0.5)
-				BeginAnimation(Window.TopProperty, new DoubleAnimation(targetTop, Motion.Morph) { EasingFunction = Motion.EaseOut });
-			AnimateHeaderOpacity(collapsed ? 0.96 : (_mouseInside ? 1.0 : 0.80));
+				AnimateBoundProperty(Window.TopProperty, targetTop);
+			AnimateHeaderOpacity(collapsed ? 0.96 : (_mouseInside ? 1.0 : IdleHeaderOpacity));
 		}
 		else
 		{
-			BeginAnimation(Window.HeightProperty, null);
-			BeginAnimation(Window.WidthProperty, null);
-			BeginAnimation(Window.LeftProperty, null);
-			BeginAnimation(Window.TopProperty, null);
+			ClearWindowBoundAnimations();
 			Height = targetH;
 			if (IsLoaded) { Width = targetW; Left = targetLeft; }
 			if (bottomAnchored) Top = targetTop;
@@ -497,7 +546,7 @@ public partial class OverlayWindow : Window
 		Title = Loc.Get("win_overlay_title");
 		TxtLockedBadge.Text = Loc.Get("badge_locked");
 		TxtHistoryTitle.Text = Loc.Get("history_title");
-		TxtHistoryCount.Text = $"· {_history.Count} {Loc.Get("history_unit")}";
+		TxtHistoryCount.Text = $"· {_history.Count}";
 		BtnCopyHistory.Content = Loc.Get("btn_copy");
 		BtnSaveHistory.Content = Loc.Get("btn_save_txt");
 		BtnClearHistory.Content = Loc.Get("btn_clear");
@@ -739,7 +788,7 @@ public partial class OverlayWindow : Window
 		if (!_mouseInside && !_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError)
 		{
 			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = TransparentBrush;
-			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Clean" ? 0.0 : 0.24);
+			AnimateHeaderOpacity(IdleHeaderOpacity);
 		}
 	}
 
@@ -1039,8 +1088,7 @@ public partial class OverlayWindow : Window
 		if (active != _waveWasActive)
 		{
 			_waveWasActive = active;
-			for (int i = 0; i < _waveBars.Length; i++)
-				_waveBars[i].Background = active ? WaveLiveBrush : WaveIdleBrushes[i];
+			RefreshWaveBrushes();
 		}
 
 		// Delta-gated 7-bar spring-sculpted acoustic waveform (zero idle CPU writes)
@@ -1081,8 +1129,9 @@ public partial class OverlayWindow : Window
 		if (_cfg.DisplayMode == "Compact" && IsLoaded)
 		{
 			long now = Environment.TickCount64;
+			long idleAnchor = _recognized > 0 ? _recognized : _loadedTick;
 			bool shouldCollapse = !_mouseInside && !_isHistoryOpen && !_isReplyOpen && !_hasError && !_isPaused && !_isLocked && !TunePopup.IsOpen &&
-				(_recognized == 0 || now - _recognized > 4500);
+				(now - idleAnchor > 6000);
 			if (shouldCollapse != _isCompactCollapsed)
 			{
 				SetCompactCollapsed(shouldCollapse, animate: true);
@@ -1305,7 +1354,7 @@ public partial class OverlayWindow : Window
 		if (_cfg.DisplayMode is "Cinema" or "Clean") ApplyCinemaVisibility();
 		UpdateHistoryAgeRanks();
 
-		TxtHistoryCount.Text = $"· {_history.Count} {Loc.Get("history_unit")}";
+		TxtHistoryCount.Text = $"· {_history.Count}";
 	}
 
 	private void SpeakerPill_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -1528,19 +1577,19 @@ public partial class OverlayWindow : Window
 		_isReplyOpen = BtnReplyToggle.IsChecked == true;
 		if (_isReplyOpen && _isCompactCollapsed) SetCompactCollapsed(false, animate: false);
 		ReplyBar.Visibility = _isReplyOpen ? Visibility.Visible : Visibility.Collapsed;
-		BeginAnimation(Window.HeightProperty, null);
+		ClearWindowBoundAnimations();
 		Height = _collapsedHeight + ExtraChromeHeight;
 		UpdateReplyDirectionLabel();
 		if (_isReplyOpen)
 		{
-			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = CleanHoverBarBrush;
+			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = CleanBarBrush;
 			AnimateHeaderOpacity(1.0);
 			TxtReplyInput.Focus();
 		}
 		else if (!_mouseInside && !_isHistoryOpen)
 		{
 			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = TransparentBrush;
-			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Clean" ? 0.0 : 0.24);
+			AnimateHeaderOpacity(IdleHeaderOpacity);
 		}
 	}
 
@@ -1588,6 +1637,8 @@ public partial class OverlayWindow : Window
 				_lastReplySpokenLang = tgt;
 				TxtReplyOutput.Text = res.TranslatedText;
 				TxtReplyOutput.Visibility = Visibility.Visible;
+				ClearWindowBoundAnimations();
+				Height = _collapsedHeight + ExtraChromeHeight;
 				CopyTextWithToast(res.TranslatedText);
 				TxtReplyInput.Clear();
 				if (forceSpeak || _cfg.AutoSpeakReplies)
@@ -1617,12 +1668,12 @@ public partial class OverlayWindow : Window
 		if (_history.Count == 0)
 		{
 			TxtSummaryBody.Text = Loc.Get("summary_empty");
-			SummaryPanel.Visibility = Visibility.Visible;
+			SetSummaryOpen(true);
 			return;
 		}
 		BtnSummarize.IsEnabled = false;
 		TxtSummaryBody.Text = Loc.Get("summary_loading");
-		SummaryPanel.Visibility = Visibility.Visible;
+		SetSummaryOpen(true);
 		try
 		{
 			using var cts = new System.Threading.CancellationTokenSource(14000);
@@ -1645,9 +1696,17 @@ public partial class OverlayWindow : Window
 			CopyTextWithToast(TxtSummaryBody.Text);
 	}
 
+	private void SetSummaryOpen(bool open)
+	{
+		_summaryOpen = open;
+		SummaryPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+		ClearWindowBoundAnimations();
+		Height = _collapsedHeight + ExtraChromeHeight;
+	}
+
 	private void BtnCloseSummary_Click(object sender, RoutedEventArgs e)
 	{
-		SummaryPanel.Visibility = Visibility.Collapsed;
+		SetSummaryOpen(false);
 	}
 
 	private void SubtitleRow_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
@@ -1675,7 +1734,7 @@ public partial class OverlayWindow : Window
 		if (_isCompactCollapsed) SetCompactCollapsed(false, animate: true);
 		if (_cfg.DisplayMode == "Clean")
 		{
-			HeaderChrome.Background = ThemePalette.IsLight(_cfg.ThemePreset) ? ThemePalette.Solid(244, 250, 248, 245) : CleanHoverBarBrush;
+			HeaderChrome.Background = CleanBarBrush;
 			ResizeGrip.Visibility = Visibility.Visible;
 		}
 		AnimateHeaderOpacity(1.0);
@@ -1691,7 +1750,7 @@ public partial class OverlayWindow : Window
 				HeaderChrome.Background = TransparentBrush;
 				ResizeGrip.Visibility = Visibility.Collapsed;
 			}
-			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Clean" ? 0.0 : 0.24);
+			AnimateHeaderOpacity(IdleHeaderOpacity);
 		}
 	}
 
@@ -1709,6 +1768,7 @@ public partial class OverlayWindow : Window
 		if (_isLocked || e.LeftButton != MouseButtonState.Pressed) return;
 		try
 		{
+			ClearWindowBoundAnimations();
 			DragMove();
 			SnapToScreenEdges();
 			SaveBounds();
@@ -1733,14 +1793,16 @@ public partial class OverlayWindow : Window
 
 	private void ResizeRight_DragDelta(object sender, DragDeltaEventArgs e)
 	{
-		if (_isLocked) return;
+		if (_isLocked || _isCompactCollapsed) return;
+		ClearWindowBoundAnimations();
 		Width = Math.Clamp(Width + e.HorizontalChange, MinWidth, 1600.0);
 		SaveBounds();
 	}
 
 	private void ResizeLeft_DragDelta(object sender, DragDeltaEventArgs e)
 	{
-		if (_isLocked) return;
+		if (_isLocked || _isCompactCollapsed) return;
+		ClearWindowBoundAnimations();
 		double nextW = Math.Clamp(Width - e.HorizontalChange, MinWidth, 1600.0);
 		Left += Width - nextW;
 		Width = nextW;
@@ -1749,7 +1811,8 @@ public partial class OverlayWindow : Window
 
 	private void ResizeBottom_DragDelta(object sender, DragDeltaEventArgs e)
 	{
-		if (_isLocked) return;
+		if (_isLocked || _isCompactCollapsed) return;
+		ClearWindowBoundAnimations();
 		double extra = ExtraChromeHeight;
 		double minH = MinHeight + extra;
 		Height = Math.Clamp(Height + e.VerticalChange, minH, 640.0 + extra);
@@ -1780,19 +1843,20 @@ public partial class OverlayWindow : Window
 	{
 		_isHistoryOpen = BtnToggleHistory.IsChecked == true;
 		if (_isHistoryOpen && _isCompactCollapsed) SetCompactCollapsed(false, animate: false);
+		if (!_isHistoryOpen) { _summaryOpen = false; SummaryPanel.Visibility = Visibility.Collapsed; }
 		HistoryDrawer.Visibility = _isHistoryOpen ? Visibility.Visible : Visibility.Collapsed;
-		BeginAnimation(Window.HeightProperty, null);
+		ClearWindowBoundAnimations();
 		Height = _collapsedHeight + ExtraChromeHeight;
 		if (_isHistoryOpen)
 		{
-			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = CleanHoverBarBrush;
+			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = CleanBarBrush;
 			AnimateHeaderOpacity(1.0);
 			FeedScroll.ScrollToEnd();
 		}
 		else if (!_mouseInside && !_isReplyOpen)
 		{
 			if (_cfg.DisplayMode == "Clean") HeaderChrome.Background = TransparentBrush;
-			AnimateHeaderOpacity(_cfg.DisplayMode is "Cinema" or "Clean" ? 0.0 : 0.24);
+			AnimateHeaderOpacity(IdleHeaderOpacity);
 		}
 	}
 
@@ -1904,8 +1968,12 @@ public partial class OverlayWindow : Window
 				Loc.Current = _cfg.UiLanguage;
 				_cfg.BarX = Left;
 				_cfg.BarY = Top;
-				_cfg.BarW = Width;
-				_cfg.BarH = _collapsedHeight;
+				if (!_isCompactCollapsed)
+				{
+					_cfg.BarW = Width;
+					_expandedWidth = Width;
+					_cfg.BarH = _collapsedHeight;
+				}
 				_cfg.Save();
 
 				_translator.Configure(_cfg);
@@ -1925,6 +1993,7 @@ public partial class OverlayWindow : Window
 		finally
 		{
 			_isSettingsOpen = false;
+			ApplyVisualSettings();
 			Win32Helper.KeepTopMost(this);
 		}
 	}
@@ -2036,7 +2105,7 @@ public partial class OverlayWindow : Window
 		_slots.Clear();
 		_activeUttId = -1;
 		_userScrolledUp = false;
-		TxtHistoryCount.Text = $"· 0 {Loc.Get("history_unit")}";
+		TxtHistoryCount.Text = "· 0";
 		BtnJumpLatest.Visibility = Visibility.Collapsed;
 		FeedScroll.Visibility = Visibility.Collapsed;
 		PlaceholderPanel.Visibility = Visibility.Visible;

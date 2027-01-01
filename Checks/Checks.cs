@@ -418,6 +418,29 @@ partial class Checks {
     typeof(OverlayWindow).GetMethod("SetCompactCollapsed",flags)!.Invoke(wComp,new object[]{true,false});
     Render(wComp,"Compact-en",680,48);
 
+    // Narrow 529px Turkish Overlay states (Feed + HistoryDrawer + ReplyBar + White Theme + 480px min width)
+    Loc.Current="tr";
+    var tr529Cfg=new AppSettings{UiLanguage="tr",SourceIso="ru",TargetIso="tr",ThemePreset="Dark",DisplayMode="Compact",OpacityPct=91,FontSize=14,BarW=529,BarH=232};
+    var wTr=new OverlayWindow(tr529Cfg);
+    status.Invoke(wTr,new object[]{"Whisper AI · Dahili · Ultra (Vulkan GPU)",false});
+    typeof(OverlayWindow).GetMethod("HandleSubtitleUpdate",flags)!.Invoke(wTr,new object[]{new SubtitleUpdate{UttId=1,SpeakerId=0,DetectedLang="ru",OriginalText="Подожди, я прямо за тобой.",TranslatedText="Bekle, hemen arkandayım.",IsFinal=true}});
+    typeof(OverlayWindow).GetMethod("HandleSubtitleUpdate",flags)!.Invoke(wTr,new object[]{new SubtitleUpdate{UttId=2,SpeakerId=1,DetectedLang="ru",OriginalText="Пошли налево?",TranslatedText="Soldan mı gidelim?",IsFinal=false}});
+    Render(wTr,"Overlay-tr-529",529,232);
+    wTr.BtnToggleHistory.IsChecked=true;
+    typeof(OverlayWindow).GetMethod("BtnToggleHistory_Click",flags)!.Invoke(wTr,new object[]{wTr.BtnToggleHistory,new RoutedEventArgs()});
+    Render(wTr,"Overlay-tr-history-529",529,276);
+    wTr.BtnReplyToggle.IsChecked=true;
+    typeof(OverlayWindow).GetMethod("BtnReplyToggle_Click",flags)!.Invoke(wTr,new object[]{wTr.BtnReplyToggle,new RoutedEventArgs()});
+    Render(wTr,"Overlay-tr-reply-529",529,332);
+    Render(wTr,"Overlay-tr-480",480,290);
+
+    var whiteOvCfg=new AppSettings{UiLanguage="tr",SourceIso="ru",TargetIso="tr",ThemePreset="White",DisplayMode="Feed",OpacityPct=92,FontSize=15};
+    var wWhite=new OverlayWindow(whiteOvCfg);
+    status.Invoke(wWhite,new object[]{"Whisper AI · Dahili",false});
+    typeof(OverlayWindow).GetMethod("HandleSubtitleUpdate",flags)!.Invoke(wWhite,new object[]{new SubtitleUpdate{UttId=1,SpeakerId=0,DetectedLang="ru",OriginalText="Подожди, я прямо за тобой.",TranslatedText="Bekle, hemen arkandayım.",IsFinal=true}});
+    typeof(OverlayWindow).GetMethod("HandleSubtitleUpdate",flags)!.Invoke(wWhite,new object[]{new SubtitleUpdate{UttId=2,SpeakerId=HistoryRow.YouSpeakerId,DetectedLang="tr",OriginalText="Tamam, geliyorum.",TranslatedText="Хорошо, я иду.",IsFinal=true}});
+    Render(wWhite,"Overlay-white-tr",660,240);
+
     Loc.Current="tr";
     var history=(System.Collections.Generic.IList<HistoryRow>)((System.ComponentModel.ICollectionView)w.FeedList.ItemsSource).SourceCollection;
     Send(4,1,"en","I can stay.","Kalabilirim.",false);

@@ -192,7 +192,11 @@ public partial class SettingsWindow : Window
 		};
 		Closing += (_, _) =>
 		{
-			if (DialogResult != true) Loc.Current = ResultSettings.UiLanguage;
+			if (DialogResult != true)
+			{
+				Loc.Current = ResultSettings.UiLanguage;
+				ThemePalette.Apply(this, ResultSettings.ThemePreset);
+			}
 		};
 	}
 

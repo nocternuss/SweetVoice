@@ -8,10 +8,13 @@
         ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False"
         FontFamily="Segoe UI Variable Text, Segoe UI"
         MouseEnter="Window_MouseEnter" MouseLeave="Window_MouseLeave">
-  <!-- v5.0 Granola / JotMe Editorial Floating Overlay (Zero DropShadowEffect, Zero Card Soup) -->
+  <!-- SweetVoice v1.1 Obsidian Glass Floating Overlay -->
   <Grid Margin="2">
-    <Border Name="OuterRim" CornerRadius="15" BorderBrush="#40000000" BorderThickness="1.5">
-      <Border Name="GlassRoot" CornerRadius="14" Background="#EA0B0D12" BorderBrush="#20FFFFFF" BorderThickness="1" MouseLeftButtonDown="GlassRoot_MouseLeftButtonDown">
+    <Border Name="OuterRim" CornerRadius="18" BorderBrush="#4A000000" BorderThickness="1.5" RenderTransformOrigin="0.5,0.5">
+      <Border.RenderTransform>
+        <ScaleTransform x:Name="OverlayScale" ScaleX="1" ScaleY="1" />
+      </Border.RenderTransform>
+      <Border Name="GlassRoot" CornerRadius="17" Background="#EB050609" BorderBrush="#26FFFFFF" BorderThickness="1" MouseLeftButtonDown="GlassRoot_MouseLeftButtonDown">
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" MinHeight="34" />
@@ -20,8 +23,8 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
-          <Border Name="SheenOverlay" Grid.RowSpan="5" CornerRadius="14" Background="{StaticResource GlassSheenBrush}" IsHitTestVisible="False" />
-          <Border Name="TopSpecularLine" Grid.Row="0" Height="1" VerticalAlignment="Top" Margin="20,0" Background="#28FFFFFF" IsHitTestVisible="False" />
+          <Border Name="SheenOverlay" Grid.RowSpan="5" CornerRadius="17" Background="{StaticResource GlassSheenBrush}" IsHitTestVisible="False" />
+          <Border Name="TopSpecularLine" Grid.Row="0" Height="1" VerticalAlignment="Top" Margin="24,0" Background="#32FFFFFF" IsHitTestVisible="False" />
 
           <!-- Minimal Floating Header Toolbar -->
           <Border Name="HeaderChrome" Grid.Row="0" CornerRadius="10" Background="#00000000" Margin="8,4,8,2" Padding="6,2,2,2">
@@ -131,16 +134,24 @@
                             Visibility="{Binding RowVis}"
                             MouseRightButtonUp="SubtitleRow_MouseRightButtonUp">
                       <Border.RenderTransform>
-                        <TranslateTransform Y="0" />
+                        <TransformGroup>
+                          <ScaleTransform ScaleX="1" ScaleY="1" />
+                          <TranslateTransform Y="0" />
+                        </TransformGroup>
                       </Border.RenderTransform>
+                      <Border.RenderTransformOrigin>0.5,0.8</Border.RenderTransformOrigin>
                       <Border.Triggers>
                         <EventTrigger RoutedEvent="Border.Loaded">
                           <BeginStoryboard>
                             <Storyboard>
-                              <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="7" To="0" Duration="0:0:0.18">
-                                <DoubleAnimation.EasingFunction>
-                                  <CubicEase EasingMode="EaseOut" />
-                                </DoubleAnimation.EasingFunction>
+                              <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)" From="10" To="0" Duration="0:0:0.21">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                              </DoubleAnimation>
+                              <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)" From="0.985" To="1" Duration="0:0:0.21">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                              </DoubleAnimation>
+                              <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)" From="0.985" To="1" Duration="0:0:0.21">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
                               </DoubleAnimation>
                             </Storyboard>
                           </BeginStoryboard>

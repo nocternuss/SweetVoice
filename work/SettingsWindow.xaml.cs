@@ -169,6 +169,8 @@ public partial class SettingsWindow : Window
 		UpdateAppearancePreview();
 		_previewTimer.Tick+=(_,_)=>UpdateMeter();
 		Loaded+=(_,_)=>{
+			Win32Helper.SetGlassBlur(this, ResultSettings.EnableGlassBlur, 0xCC, 6, 7, 10);
+			AnimateWindowEntrance();
 			PreviewSelected();
 			if (ResultSettings.AutoCheckUpdates) _ = CheckUpdatesAsync(false);
 		};
@@ -515,6 +517,42 @@ public partial class SettingsWindow : Window
 		}
 	}
 
+	private void AnimateWindowEntrance()
+	{
+		try
+		{
+			var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+			var dur = TimeSpan.FromMilliseconds(210);
+			WindowShell.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.0, 1.0, dur) { EasingFunction = ease });
+			WindowScale.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(0.965, 1.0, dur) { EasingFunction = ease });
+			WindowScale.BeginAnimation(ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(0.965, 1.0, dur) { EasingFunction = ease });
+		}
+		catch
+		{
+		}
+	}
+
+	private void AnimatePanelIn(StackPanel panel)
+	{
+		if (!IsLoaded) return;
+		try
+		{
+			var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+			var dur = TimeSpan.FromMilliseconds(185);
+			panel.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.0, 1.0, dur) { EasingFunction = ease });
+			if (panel.RenderTransform is TranslateTransform tt)
+				tt.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(10.0, 0.0, dur) { EasingFunction = ease });
+		}
+		catch
+		{
+		}
+	}
+
+	private void BtnMinDot_Click(object sender, RoutedEventArgs e)
+	{
+		WindowState = WindowState.Minimized;
+	}
+
 	private void NavTab_Changed(object sender, RoutedEventArgs e)
 	{
 		if (_initializing || PanelAudio == null) return;
@@ -522,8 +560,10 @@ public partial class SettingsWindow : Window
 		PanelAppearance.Visibility = NavAppearance.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 		PanelEngines.Visibility = NavEngines.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 		PanelVocab.Visibility = NavVocab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-		if (NavVocab.IsChecked == true) RefreshVocabList();
-		if (NavAppearance.IsChecked == true) UpdateAppearancePreview();
+		if (NavAudio.IsChecked == true) AnimatePanelIn(PanelAudio);
+		else if (NavAppearance.IsChecked == true) { UpdateAppearancePreview(); AnimatePanelIn(PanelAppearance); }
+		else if (NavEngines.IsChecked == true) AnimatePanelIn(PanelEngines);
+		else if (NavVocab.IsChecked == true) { RefreshVocabList(); AnimatePanelIn(PanelVocab); }
 		UpdatePageTitle();
 	}
 

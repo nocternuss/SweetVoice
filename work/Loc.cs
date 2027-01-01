@@ -83,7 +83,7 @@ public static class Loc
 		["custom_names_tip"] = ("Comma-separated names or terms (e.g. Lucas, Enzo, Karim) to recognize accurately and preserve in translations.", "Virgülle ayrılmış özel isimler veya terimler (ör. Lucas, Enzo, Karim). Doğru tanınır ve çeviride bozulmaz.", "Noms ou termes séparés par des virgules (ex. Lucas, Enzo, Karim) à préserver."),
 		["lbl_small_model"] = ("High-accuracy model (small-q5_1, ~190 MB)", "Yüksek doğruluklu model (small-q5_1, ~190 MB)", "Modèle haute précision (small-q5_1, ~190 Mo)"),
 		["btn_dl_small"] = ("Download", "İndir", "Télécharger"),
-		["lbl_small_ready"] = ("Small model ready", "Yüksek doğruluk modeli hazır", "Modèle Small prêt"),
+		["lbl_small_ready"] = ("Model ready", "Model hazır", "Modèle prêt"),
 		["lbl_small_downloading"] = ("Downloading small model…", "Model indiriliyor…", "Téléchargement du modèle…"),
 		["chk_use_small"] = ("Use high-accuracy model", "Yüksek doğruluklu modeli kullan", "Utiliser le modèle Small"),
 		["eco"] = ("Low GPU usage · final captions only","Düşük GPU kullanımı · yalnızca son altyazı","GPU réduit · sous-titres définitifs"),

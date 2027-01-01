@@ -183,6 +183,17 @@ public partial class OverlayWindow : Window
 		SetupTrayIcon();
 		StartPipeline();
 		AnimateHeaderOpacity(0.92);
+		try
+		{
+			var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+			var dur = TimeSpan.FromMilliseconds(220);
+			OuterRim.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.0, 1.0, dur) { EasingFunction = ease });
+			OverlayScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.965, 1.0, dur) { EasingFunction = ease });
+			OverlayScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.965, 1.0, dur) { EasingFunction = ease });
+		}
+		catch
+		{
+		}
 		if (_cfg.AutoCheckUpdates)
 		{
 			_ = System.Threading.Tasks.Task.Run(async () =>
@@ -412,9 +423,9 @@ public partial class OverlayWindow : Window
 		double targetTop = bottomAnchored ? Math.Clamp(Top + (currentH - targetH), wa.Top, wa.Bottom - targetH) : Top;
 
 		MinHeight = collapsed ? 42.0 : 130.0;
-		OuterRim.CornerRadius = new CornerRadius(collapsed ? 22 : 15);
-		GlassRoot.CornerRadius = new CornerRadius(collapsed ? 21 : 14);
-		SheenOverlay.CornerRadius = new CornerRadius(collapsed ? 21 : 14);
+		OuterRim.CornerRadius = new CornerRadius(collapsed ? 23 : 18);
+		GlassRoot.CornerRadius = new CornerRadius(collapsed ? 22 : 17);
+		SheenOverlay.CornerRadius = new CornerRadius(collapsed ? 22 : 17);
 		SubtitleArea.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
 		ResizeGrip.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
 		UpdateHeaderLayout();

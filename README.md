@@ -60,3 +60,8 @@ dotnet publish work/CanliCeviri.csproj -c Release -r win-x64 --self-contained tr
 ```
 
 Released under the [MIT License](LICENSE). See [SECURITY.md](SECURITY.md) for code signing & security details.
+
+## Code Signing
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md) for privacy and security details.

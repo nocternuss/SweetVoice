@@ -73,15 +73,6 @@
         '%(FilesToBundle.Filename)' == 'clrgcexp' OR
         '%(FilesToBundle.Filename)' == 'clretwrc' OR
         '%(FilesToBundle.Filename)' == 'msquic' OR
-        '%(FilesToBundle.Filename)' == 'System.Windows.Controls.Ribbon' OR
-        '%(FilesToBundle.Filename)' == 'PresentationFramework.Fluent' OR
-        '%(FilesToBundle.Filename)' == 'PresentationFramework.Luna' OR
-        '%(FilesToBundle.Filename)' == 'PresentationFramework.Aero' OR
-        '%(FilesToBundle.Filename)' == 'PresentationFramework.AeroLite' OR
-        '%(FilesToBundle.Filename)' == 'PresentationFramework.Royale' OR
-        '%(FilesToBundle.Filename)' == 'PresentationFramework.Classic' OR
-        '%(FilesToBundle.Filename)' == 'System.Drawing.Common' OR
-        '%(FilesToBundle.Filename)' == 'System.Private.Windows.GdiPlus' OR
         '%(FilesToBundle.Filename)' == 'System.Text.Encoding.CodePages' OR
         '%(FilesToBundle.Filename)' == 'System.Threading.Tasks.Dataflow' OR
         '%(FilesToBundle.Filename)' == 'System.Private.Xml.Linq' OR

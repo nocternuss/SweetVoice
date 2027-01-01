@@ -59,6 +59,7 @@ public partial class OverlayWindow : Window
 	private int _activeUttId = -1;
 	private int _renamingSpeakerId = -1;
 	private volatile int _session;
+	private readonly DualMicEchoGate _echoGate = new();
 	private readonly ObservableCollection<HistoryRow> _history = new ObservableCollection<HistoryRow>();
 	private ICollectionView? _historyView;
 	private UpdateInfo? _pendingUpdate;
@@ -90,10 +91,13 @@ public partial class OverlayWindow : Window
 
 		_audio.OnAudioChunk += (byte[] nativePcm, int sr, byte[] pcm16k, float rms) =>
 		{
+			_echoGate.RecordSystemRms(rms, Environment.TickCount64);
 			_engine.PushAudio(nativePcm, sr, pcm16k, rms);
 		};
 		_engine.OnSubtitle += (SubtitleUpdate upd) =>
 		{
+			if (!string.IsNullOrWhiteSpace(upd.OriginalText))
+				_echoGate.RecordSystemTranscript(upd.OriginalText, Environment.TickCount64);
 			int session=_session;
 			Dispatcher.BeginInvoke(() => {
 				if (session != _session) return;
@@ -141,6 +145,7 @@ public partial class OverlayWindow : Window
 	{
 		Win32Helper.SetOverlayStyle(this, clickThrough: false);
 		Win32Helper.KeepTopMost(this);
+		ApplyGlassBackdrop();
 		nint handle = new WindowInteropHelper(this).Handle;
 		_hwndSource = HwndSource.FromHwnd(handle);
 		_hwndSource?.AddHook(WndProc);
@@ -250,20 +255,25 @@ public partial class OverlayWindow : Window
 		}
 		else if (theme == "CinemaGlass" || isCinema)
 		{
-			byte a = (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.45), 60, 175);
+			byte a = _cfg.EnableGlassBlur
+				? (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.45), 65, 175)
+				: (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.75), 80, 195);
 			GlassRoot.Background = new SolidColorBrush(Color.FromArgb(a, 5, 7, 11));
-			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(30, 255, 255, 255));
+			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(36, 255, 255, 255));
 			SheenOverlay.Visibility = Visibility.Collapsed;
 			TopSpecularLine.Visibility = Visibility.Collapsed;
 		}
 		else
 		{
-			byte a = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.55), 85, 250);
+			byte a = _cfg.EnableGlassBlur
+				? (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.38), 115, 238)
+				: (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.55), 130, 250);
 			GlassRoot.Background = new SolidColorBrush(Color.FromArgb(a, 3, 4, 6));
-			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(44, 255, 255, 255));
+			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(46, 255, 255, 255));
 			SheenOverlay.Visibility = Visibility.Visible;
 			TopSpecularLine.Visibility = Visibility.Visible;
 		}
+		ApplyGlassBackdrop();
 
 		bool showPrev = isCinema ? true : _cfg.ShowPreviousLine;
 		foreach (HistoryRow row in _history)
@@ -279,6 +289,16 @@ public partial class OverlayWindow : Window
 
 		TxtLangPill.Text = LangOption.ShortFor(_cfg.SourceIso) + " → " + LangOption.ShortFor(_cfg.TargetIso);
 		TxtAudioPill.Text = SourceShortLabel();
+	}
+
+	private void ApplyGlassBackdrop()
+	{
+		string theme = _cfg.ThemePreset ?? "Carbon";
+		bool blurOn = _cfg.EnableGlassBlur && theme != "HighContrast";
+		byte alpha = (theme == "CinemaGlass" || _cfg.DisplayMode == "Cinema")
+			? (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.35), 48, 165)
+			: (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.05), 80, 215);
+		Win32Helper.SetGlassBlur(this, blurOn, alpha, 4, 6, 10);
 	}
 
 	private void ApplyCinemaVisibility()
@@ -530,6 +550,46 @@ public partial class OverlayWindow : Window
 			themeMenu.Items.Add(t);
 		}
 		cm.Items.Add(themeMenu);
+		MenuItem presetMenu = new MenuItem
+		{
+			Header = "    " + Loc.Get("preset_menu"),
+			Foreground = new SolidColorBrush(Color.FromRgb(163, 230, 53)),
+			Background = new SolidColorBrush(Color.FromRgb(10, 12, 16))
+		};
+		MenuItem MakePreset(string key, Action apply)
+		{
+			MenuItem p = new MenuItem { Header = "    " + Loc.Get(key), Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)) };
+			p.Click += (_, _) => { apply(); _cfg.Save(); ApplyVisualSettings(); StartPipeline(); };
+			return p;
+		}
+		presetMenu.Items.Add(MakePreset("preset_gaming", () =>
+		{
+			_cfg.DisplayMode = "Cinema"; _cfg.ThemePreset = "CinemaGlass"; _cfg.FocusVocals = true;
+			_cfg.IncludeMic = false; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true;
+		}));
+		presetMenu.Items.Add(MakePreset("preset_media", () =>
+		{
+			_cfg.DisplayMode = "Feed"; _cfg.ThemePreset = "Carbon"; _cfg.FocusVocals = false;
+			_cfg.IncludeMic = false; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true;
+		}));
+		presetMenu.Items.Add(MakePreset("preset_meeting", () =>
+		{
+			_cfg.DisplayMode = "Feed"; _cfg.ThemePreset = "Carbon"; _cfg.FocusVocals = false;
+			_cfg.IncludeMic = true; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true;
+			if (!_isHistoryOpen) BtnToggleHistory_Click(this, new RoutedEventArgs());
+		}));
+		cm.Items.Add(presetMenu);
+		AddItem((_cfg.EnableGlassBlur ? "●  " : "    ") + Loc.Get("lbl_glass_blur"), () =>
+		{
+			_cfg.EnableGlassBlur = !_cfg.EnableGlassBlur;
+			_cfg.Save();
+			ApplyVisualSettings();
+		});
+		AddItem((_cfg.EnableSentenceStitching ? "●  " : "    ") + Loc.Get("lbl_sentence_stitch"), () =>
+		{
+			_cfg.EnableSentenceStitching = !_cfg.EnableSentenceStitching;
+			_cfg.Save();
+		});
 		cm.Items.Add(new Separator());
 		AddItem("    " + Loc.Get("tip_settings"), () => BtnSettings_Click(this, new RoutedEventArgs()));
 		AddItem("    " + Loc.Get("tip_minimize"), () => Hide());
@@ -618,17 +678,21 @@ public partial class OverlayWindow : Window
 				AudioSourceId = "mic:default",
 				WhisperBoost = _cfg.WhisperBoost,
 				NaturalColloquial = _cfg.NaturalColloquial,
-				UseSmallWhisperModel = _cfg.UseSmallWhisperModel
+				UseSmallWhisperModel = _cfg.UseSmallWhisperModel,
+				LocalModelTier = _cfg.LocalModelTier,
+				EnableGpuAcceleration = _cfg.EnableGpuAcceleration,
+				EnableSentenceStitching = _cfg.EnableSentenceStitching
 			};
-			// Acoustic echo-leak gate: when speakers play loud remote audio, suppress weak mic bleed so it never double-prints as "You"
+			// Upgraded dual-mic acoustic echo bleed gate (rolling 320ms system envelope + lexical overlap filter)
 			micAudio.OnAudioChunk += (native, sr, pcm16k, rms) =>
 			{
-				float sysLvl = _audio.CurrentLevel;
-				float gatedRms = (sysLvl > 0.24f && rms < sysLvl * 0.075f) ? 0f : rms;
+				long now = Environment.TickCount64;
+				float gatedRms = _echoGate.IsLikelyAcousticBleed(rms, now) ? 0f : rms;
 				micEngine.PushAudio(native, sr, pcm16k, gatedRms);
 			};
 			micEngine.OnSubtitle += upd =>
 			{
+				if (_echoGate.IsLikelyEchoTranscript(upd.OriginalText, Environment.TickCount64)) return;
 				Dispatcher.BeginInvoke(() =>
 				{
 					if (session != _session) return;
@@ -665,7 +729,7 @@ public partial class OverlayWindow : Window
 			"SonioxRealtime" => "Soniox",
 			"GeminiAudio" => "Gemini",
 			"GroqWhisper" => "Groq",
-			"FreeBuiltIn" => Loc.Get("eng_free"),
+			"FreeBuiltIn" => Loc.Get("eng_free") + (_cfg.EnableGpuAcceleration && LocalWhisperService.HasVulkanDriver ? " · GPU" : ""),
 			_ => "Nova-3 EU"
 		};
 	}
@@ -677,6 +741,7 @@ public partial class OverlayWindow : Window
 			// Detach the old destination before the first frame of the new source.
 			_engine.Stop();
 			StopMicPipeline();
+			_echoGate.Reset();
 			_unifiedUttMap.Clear();
 			_session++;
 			_signalStart=_recognized=0;

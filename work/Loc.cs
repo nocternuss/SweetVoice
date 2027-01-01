@@ -226,7 +226,24 @@ public static class Loc
 		["audio_error_prefix"] = ("Audio error: ", "Ses hatası: ", "Erreur audio : "),
 		["dg_err_missing"] = ("Deepgram API key missing", "Deepgram API anahtarı eksik", "Clé API Deepgram manquante"),
 		["dg_err_conn"] = ("Connection error: ", "Bağlantı hatası: ", "Erreur de connexion : "),
-		["dg_err_unreach"] = ("Deepgram unreachable", "Deepgram erişilemedi", "Deepgram inaccessible")
+		["dg_err_unreach"] = ("Deepgram unreachable", "Deepgram erişilemedi", "Deepgram inaccessible"),
+
+		// v2 GPU, Models, Stitching & Glass Blur
+		["lbl_gpu_accel"] = ("GPU acceleration (Vulkan · NVIDIA/AMD/Intel)", "GPU hızlandırma (Vulkan · NVIDIA/AMD/Intel)", "Accélération GPU (Vulkan · NVIDIA/AMD/Intel)"),
+		["lbl_sentence_stitch"] = ("Smart sentence stitching (merge pauses)", "Akıllı cümle birleştirme (yarım cümleleri bağla)", "Fusion intelligente des phrases"),
+		["lbl_glass_blur"] = ("Windows 11 real glass blur (Acrylic)", "Windows 11 gerçek cam bulanıklığı (Acrylic)", "Flou verre Windows 11 (Acrylic)"),
+		["lbl_model_tier"] = ("LOCAL WHISPER AI MODEL", "YEREL WHISPER AI MODELİ", "MODÈLE WHISPER IA LOCAL"),
+		["model_base_desc"] = ("Fast · Base (57 MB, built-in)", "Hızlı · Base (57 MB, gömülü)", "Rapide · Base (57 Mo, intégré)"),
+		["model_small_desc"] = ("Balanced · Small (181 MB)", "Dengeli · Small (181 MB)", "Équilibré · Small (181 Mo)"),
+		["model_turbo_desc"] = ("Ultra · Large v3 Turbo (547 MB, GPU)", "Ultra · Large v3 Turbo (547 MB, GPU)", "Ultra · Large v3 Turbo (547 Mo, GPU)"),
+		["btn_delete_model"] = ("Delete", "Sil", "Supprimer"),
+		["btn_use_model"] = ("Use", "Kullan", "Utiliser"),
+		["model_active"] = ("Active", "Aktif", "Actif"),
+		["model_builtin"] = ("Built-in", "Gömülü", "Intégré"),
+		["preset_menu"] = ("Quick Presets", "Hızlı Profiller", "Profils rapides"),
+		["preset_gaming"] = ("Gaming / Discord (Cinema + Vocal Focus)", "Oyun / Discord (Sinema + Vokal Odak)", "Jeu / Discord (Cinéma + Focus vocal)"),
+		["preset_media"] = ("YouTube / Media (Feed + Glass Blur)", "YouTube / Video (Akış + Cam Efekti)", "YouTube / Vidéo (Flux + Verre)"),
+		["preset_meeting"] = ("Meeting / Call (Dual-Mic + Notes)", "Toplantı / Görüşme (Çift Kanal + Notlar)", "Réunion / Appel (Double micro + Notes)")
 	};
 
 	public static string Get(string key)

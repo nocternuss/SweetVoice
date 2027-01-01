@@ -267,6 +267,10 @@
                   <CheckBox Name="ChkShowPrevious" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
                 <Grid Height="28">
+                  <TextBlock Name="LblChkGlassBlur" Text="Windows 11 real glass blur (Acrylic)" Foreground="#CBD5E1" FontSize="12" VerticalAlignment="Center" />
+                  <CheckBox Name="ChkGlassBlur" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+                <Grid Height="28">
                   <TextBlock Name="LblChkAskStartup" Text="Show setup on startup" Foreground="#CBD5E1" FontSize="12" VerticalAlignment="Center" />
                   <CheckBox Name="ChkAskStartup" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
@@ -291,22 +295,56 @@
                 <TextBlock Name="ProbeNote" TextWrapping="Wrap" Foreground="#747E91" FontSize="10.5" Margin="0,0,0,4" />
                 <TextBlock Name="ProbeResult" Margin="0,2,0,8" TextWrapping="Wrap" FontSize="11.5" Visibility="Collapsed" />
 
-                <Border Height="1" Background="#12FFFFFF" Margin="0,8,0,12" />
+                <Border Height="1" Background="#12FFFFFF" Margin="0,8,0,10" />
 
-                <Grid Margin="0,0,0,14">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <StackPanel VerticalAlignment="Center">
-                    <TextBlock Name="LblSmallModel" Text="High-accuracy local model (small-q5_1, ~190 MB)" Foreground="#DCE2EE" FontSize="12" TextWrapping="Wrap" />
-                    <TextBlock Name="TxtSmallModelStatus" Text="" Foreground="#34D399" FontSize="10.5" Visibility="Collapsed" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <CheckBox Name="ChkUseSmall" Style="{StaticResource MonoSwitch}" VerticalAlignment="Center" Visibility="Collapsed" Margin="0,0,6,0" />
-                    <Button Name="BtnDownloadSmall" Content="Download" Style="{StaticResource MonoSecondaryButton}" Height="26" Padding="12,0" Click="BtnDownloadSmall_Click" />
-                  </StackPanel>
+                <!-- Hardware & Streaming Controls -->
+                <Grid Height="28" Margin="0,0,0,2">
+                  <TextBlock Name="LblChkGpu" Text="GPU acceleration (Vulkan · NVIDIA/AMD/Intel)" Foreground="#CBD5E1" FontSize="12" VerticalAlignment="Center" />
+                  <CheckBox Name="ChkEnableGpu" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
+                <Grid Height="28" Margin="0,0,0,10">
+                  <TextBlock Name="LblChkStitch" Text="Smart sentence stitching (merge pauses)" Foreground="#CBD5E1" FontSize="12" VerticalAlignment="Center" />
+                  <CheckBox Name="ChkStitch" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+
+                <!-- 3-Tier Local Whisper AI Model Manager (Base / Small / Large v3 Turbo + 1-Click Delete) -->
+                <TextBlock Name="LblModelTierHeader" Text="LOCAL WHISPER AI MODEL" Style="{StaticResource EyebrowLabel}" />
+                <Border Background="#0E1117" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,12">
+                  <StackPanel>
+                    <!-- Base (Built-in) -->
+                    <Grid Height="30">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                      <RadioButton Name="RbModelBase" GroupName="LocalModel" VerticalAlignment="Center" Foreground="#E2E8F0" FontSize="12" Content="Fast · Base (57 MB, built-in)" Click="ModelTier_Click" />
+                      <TextBlock Name="TxtBaseBadge" Grid.Column="1" Text="Built-in" Foreground="#6B7486" FontSize="10.5" VerticalAlignment="Center" />
+                    </Grid>
+                    <Border Height="1" Background="#10FFFFFF" Margin="0,4" />
+                    <!-- Small (181 MB) -->
+                    <Grid MinHeight="32">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center">
+                        <RadioButton Name="RbModelSmall" GroupName="LocalModel" VerticalAlignment="Center" Foreground="#E2E8F0" FontSize="12" Content="Balanced · Small (181 MB)" Click="ModelTier_Click" />
+                        <TextBlock Name="TxtSmallModelStatus" Text="" Foreground="#34D399" FontSize="10" Margin="20,1,0,0" Visibility="Collapsed" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Name="BtnDownloadSmall" Content="Download" Style="{StaticResource MonoSecondaryButton}" Height="24" Padding="10,0" FontSize="11" Click="BtnDownloadSmall_Click" />
+                        <Button Name="BtnDeleteSmall" Content="Delete" Style="{StaticResource MonoSecondaryButton}" Height="24" Padding="9,0" FontSize="11" Foreground="#F87171" Visibility="Collapsed" Click="BtnDeleteSmall_Click" />
+                      </StackPanel>
+                    </Grid>
+                    <Border Height="1" Background="#10FFFFFF" Margin="0,4" />
+                    <!-- Large v3 Turbo (547 MB, GPU recommended) -->
+                    <Grid MinHeight="32">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center">
+                        <RadioButton Name="RbModelTurbo" GroupName="LocalModel" VerticalAlignment="Center" Foreground="#E2E8F0" FontSize="12" Content="Ultra · Large v3 Turbo (547 MB, GPU)" Click="ModelTier_Click" />
+                        <TextBlock Name="TxtTurboModelStatus" Text="" Foreground="#34D399" FontSize="10" Margin="20,1,0,0" Visibility="Collapsed" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Name="BtnDownloadTurbo" Content="Download" Style="{StaticResource MonoSecondaryButton}" Height="24" Padding="10,0" FontSize="11" Click="BtnDownloadTurbo_Click" />
+                        <Button Name="BtnDeleteTurbo" Content="Delete" Style="{StaticResource MonoSecondaryButton}" Height="24" Padding="9,0" FontSize="11" Foreground="#F87171" Visibility="Collapsed" Click="BtnDeleteTurbo_Click" />
+                      </StackPanel>
+                    </Grid>
+                  </StackPanel>
+                </Border>
 
                 <ToggleButton Name="BtnToggleApi" Content="Pro / Cloud Speed Boost (Optional)" Height="30" Padding="12,0" HorizontalAlignment="Stretch" Cursor="Hand" FocusVisualStyle="{x:Null}" Click="BtnToggleApi_Click">
                   <ToggleButton.Template>

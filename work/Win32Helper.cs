@@ -18,6 +18,15 @@ public static class Win32Helper
 	private const uint SWP_NOACTIVATE = 0x0010;
 	private const uint SWP_SHOWWINDOW = 0x0040;
 
+	private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+	private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+	private const int DWMWCP_ROUND = 2;
+
+	private const int WCA_ACCENT_POLICY = 19;
+	private const int ACCENT_DISABLED = 0;
+	private const int ACCENT_ENABLE_BLURBEHIND = 3;
+	private const int ACCENT_ENABLE_ACRYLICBLURBEHIND = 4;
+
 	public const int WM_HOTKEY = 0x0312;
 	public const int HOTKEY_HIDE = 20736;
 	public const int HOTKEY_PAUSE = 20737;
@@ -25,6 +34,23 @@ public static class Win32Helper
 	public const uint VK_F8 = 0x77;
 	public const uint VK_F9 = 0x78;
 	public const uint VK_F10 = 0x79;
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct AccentPolicy
+	{
+		public int AccentState;
+		public int AccentFlags;
+		public uint GradientColor; // ABGR
+		public int AnimationId;
+	}
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct WindowCompositionAttributeData
+	{
+		public int Attribute;
+		public nint Data;
+		public int SizeOfData;
+	}
 
 	[DllImport("user32.dll", SetLastError = true)]
 	private static extern int GetWindowLong(nint hWnd, int nIndex);
@@ -34,6 +60,12 @@ public static class Win32Helper
 
 	[DllImport("user32.dll", SetLastError = true)]
 	private static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+	[DllImport("user32.dll")]
+	private static extern int SetWindowCompositionAttribute(nint hwnd, ref WindowCompositionAttributeData data);
+
+	[DllImport("dwmapi.dll")]
+	private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int attrValue, int attrSize);
 
 	[DllImport("user32.dll", SetLastError = true)]
 	public static extern bool RegisterHotKey(nint hWnd, int id, uint fsModifiers, uint vk);
@@ -58,6 +90,56 @@ public static class Win32Helper
 	public static void EndHighResTimer()
 	{
 		try { timeEndPeriod(1); } catch { }
+	}
+
+	/// <summary>
+	/// Applies native Windows 10/11 hardware-composited Acrylic glass blur behind a layered WPF window
+	/// plus rounded Win11 corners and immersive dark frame hints. Zero CPU cost; degrades cleanly if unsupported.
+	/// </summary>
+	public static void SetGlassBlur(Window window, bool enable, byte tintAlpha = 0xAA, byte r = 0x05, byte g = 0x07, byte b = 0x0B)
+	{
+		try
+		{
+			nint handle = new WindowInteropHelper(window).Handle;
+			if (handle == IntPtr.Zero) return;
+
+			int dark = 1;
+			_ = DwmSetWindowAttribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+			int round = DWMWCP_ROUND;
+			_ = DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
+
+			// ABGR layout required by SetWindowCompositionAttribute
+			uint abgr = ((uint)tintAlpha << 24) | ((uint)b << 16) | ((uint)g << 8) | r;
+			AccentPolicy accent = new()
+			{
+				AccentState = enable
+					? (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17134) ? ACCENT_ENABLE_ACRYLICBLURBEHIND : ACCENT_ENABLE_BLURBEHIND)
+					: ACCENT_DISABLED,
+				AccentFlags = enable ? 2 : 0,
+				GradientColor = enable ? abgr : 0
+			};
+
+			int size = Marshal.SizeOf<AccentPolicy>();
+			nint ptr = Marshal.AllocHGlobal(size);
+			try
+			{
+				Marshal.StructureToPtr(accent, ptr, false);
+				WindowCompositionAttributeData data = new()
+				{
+					Attribute = WCA_ACCENT_POLICY,
+					Data = ptr,
+					SizeOfData = size
+				};
+				_ = SetWindowCompositionAttribute(handle, ref data);
+			}
+			finally
+			{
+				Marshal.FreeHGlobal(ptr);
+			}
+		}
+		catch
+		{
+		}
 	}
 
 	public static void SetOverlayStyle(Window window, bool clickThrough)

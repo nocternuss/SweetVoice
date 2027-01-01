@@ -58,6 +58,8 @@ public sealed partial class TranslationEngine : IDisposable
 	private byte[]? _overlapTail;
 	private string _lastWhisperTranscript = "";
 	private readonly SpeechAcousticAnalyzer.SpeakerClusterState _localSpeakers = new();
+	private readonly SpeechAcousticAnalyzer.LocalAgreementStabilizer _partialStabilizer = new();
+	private readonly SentenceStitcher _stitcher = new();
 	private readonly SemaphoreSlim _partialSignal = new SemaphoreSlim(0, 1);
 	private (byte[] Wav, int UttId)? _pendingWhisperPartial;
 	private readonly object _partialLock = new object();
@@ -126,7 +128,12 @@ public sealed partial class TranslationEngine : IDisposable
 	{
 		Stop();
 		_cfg = cfg;
-		LocalWhisperService.PreferSmallModel = cfg.UseSmallWhisperModel;
+		LocalWhisperService.PreferGpu = cfg.EnableGpuAcceleration;
+		LocalWhisperService.PreferredTier = string.IsNullOrWhiteSpace(cfg.LocalModelTier)
+			? (cfg.UseSmallWhisperModel ? "small" : "base")
+			: cfg.LocalModelTier;
+		_partialStabilizer.Reset();
+		_stitcher.Reset();
 		_activeEngine = cfg.ResolveEffectiveEngine();
 		_streamSampleRate = Math.Clamp(sampleRate, 8000, 48000);
 		_lastSpeechUtc = DateTime.MinValue;
@@ -672,8 +679,11 @@ public sealed partial class TranslationEngine : IDisposable
 			_vadBuf.Write(pcm16k);
 			if(voiced) { _silenceBytes=0; _voiceBytes+=pcm16k.Length; }
 			else _silenceBytes+=pcm16k.Length;
-			// B4: sliding-window live partial preview (~1.1s initial, then every 0.8s) for zero-API Whisper AI!
-			if (_activeEngine == "FreeBuiltIn" && _partialUttId > 0 && _vadBuf.Length >= 35200 && (_vadBuf.Length - _lastPartialBytes) >= 25600 && _vadBuf.Length < 72000)
+			// Sliding-window live partial preview: faster on Vulkan GPU (~0.7s initial, every 0.55s) vs CPU (~1.1s / 0.8s)
+			bool gpuFast = LocalWhisperService.HasVulkanDriver && _cfg.EnableGpuAcceleration;
+			int minPartialBytes = gpuFast ? 22400 : 35200;
+			int stepPartialBytes = gpuFast ? 17600 : 25600;
+			if (_activeEngine == "FreeBuiltIn" && _partialUttId > 0 && _vadBuf.Length >= minPartialBytes && (_vadBuf.Length - _lastPartialBytes) >= stepPartialBytes && _vadBuf.Length < 72000)
 			{
 				_lastPartialBytes = (int)_vadBuf.Length;
 				byte[] snap = WrapWav(_vadBuf.ToArray());
@@ -1749,16 +1759,18 @@ public sealed partial class TranslationEngine : IDisposable
 						job.Value.Wav, _cfg.SourceIso, null, ct, isPartial: true, customNames: _cfg.CustomNames).ConfigureAwait(false);
 					if (string.IsNullOrWhiteSpace(transcript) || IsHallucination(transcript) || _paused || ct.IsCancellationRequested)
 						continue;
-					string detLang = ResolveLanguage(transcript, whisperLang, 0.80);
+					string stabilized = _partialStabilizer.Stabilize(job.Value.UttId, transcript);
+					if (string.IsNullOrWhiteSpace(stabilized)) continue;
+					string detLang = ResolveLanguage(stabilized, whisperLang, 0.80);
 					OnSubtitle?.Invoke(new SubtitleUpdate
 					{
 						UttId = job.Value.UttId,
 						SpeakerId = -1,
 						DetectedLang = detLang,
-						OriginalText = transcript,
+						OriginalText = stabilized,
 						IsFinal = false
 					});
-					EnqueueInterimTranslation(job.Value.UttId, -1, detLang, transcript, 0.80);
+					EnqueueInterimTranslation(job.Value.UttId, -1, detLang, stabilized, 0.80);
 				}
 				catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
 				catch { }
@@ -1769,11 +1781,11 @@ public sealed partial class TranslationEngine : IDisposable
 
 	private async Task ProcessFreeWavAsync(byte[] wav, int uttId, CancellationToken ct)
 	{
-		// Skip pure explosions, bass thumps, and white static before waking Whisper CPU!
-		if (!SpeechAcousticAnalyzer.IsLikelyHumanSpeech(wav, out float pitchHz, out float zcr))
+		// Skip pure explosions, bass thumps, mechanical clicks, and static before waking Whisper!
+		if (!SpeechAcousticAnalyzer.AnalyzeSpeech(wav, out var voiceSig))
 			return;
 
-		int speakerId = _localSpeakers.AssignSpeaker(pitchHz, zcr, Environment.TickCount64);
+		int speakerId = _localSpeakers.AssignSpeaker(voiceSig, Environment.TickCount64);
 
 		var (transcript, whisperLang) = await LocalWhisperService.TranscribeWavAsync(
 			wav,
@@ -1790,12 +1802,16 @@ public sealed partial class TranslationEngine : IDisposable
 			_lastWhisperTranscript = transcript;
 			if (string.IsNullOrWhiteSpace(deduped)) return;
 
-			OnStatus?.Invoke(Loc.Get("whisper_ready"), false);
+			OnStatus?.Invoke(LocalWhisperService.FormatReadyStatus(), false);
 			string detLang = _cfg.SourceIso is "en+fr" or "enfr-fast"
 				? LangDetector.Detect(deduped, "en+fr", whisperLang is "en" or "fr" ? whisperLang : "", _cfg.TargetIso)
 				: ResolveLanguage(deduped, whisperLang, 0.85);
+
+			var (finalUttId, mergedText, _) = _stitcher.TryStitch(
+				uttId, speakerId, detLang, deduped, Environment.TickCount64, _cfg.EnableSentenceStitching);
+
 			if (!ct.IsCancellationRequested && !_paused)
-				DispatchFinalTranslation(uttId, speakerId, detLang, deduped, ct);
+				DispatchFinalTranslation(finalUttId, speakerId, detLang, mergedText, ct);
 		}
 	}
 

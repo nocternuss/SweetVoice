@@ -118,6 +118,22 @@
                             Opacity="{Binding RowOpacity}"
                             Visibility="{Binding RowVis}"
                             MouseRightButtonUp="SubtitleRow_MouseRightButtonUp">
+                      <Border.RenderTransform>
+                        <TranslateTransform Y="0" />
+                      </Border.RenderTransform>
+                      <Border.Triggers>
+                        <EventTrigger RoutedEvent="Border.Loaded">
+                          <BeginStoryboard>
+                            <Storyboard>
+                              <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="6" To="0" Duration="0:0:0.165">
+                                <DoubleAnimation.EasingFunction>
+                                  <CubicEase EasingMode="EaseOut" />
+                                </DoubleAnimation.EasingFunction>
+                              </DoubleAnimation>
+                            </Storyboard>
+                          </BeginStoryboard>
+                        </EventTrigger>
+                      </Border.Triggers>
                       <Grid>
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="3" />
@@ -132,7 +148,7 @@
                             <TextBlock Text="{Binding MetaTag}" Foreground="{Binding SpeakerBrush}" FontSize="10" FontWeight="SemiBold"
                                        Cursor="Hand" ToolTip="Click to rename speaker"
                                        MouseLeftButtonUp="SpeakerPill_MouseLeftButtonUp" />
-                            <TextBlock Text="{Binding TimeStr}" Foreground="#556072" FontSize="9.5" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding TimeStr}" Foreground="#7A869A" FontSize="9.5" Margin="8,0,0,0" VerticalAlignment="Center" />
                           </StackPanel>
                           <!-- Top & Bottom lines (clickable words on original line; click translated line to copy!) -->
                           <TextBlock Text="{Binding TopText}" Foreground="{Binding TopBrush}" FontSize="{Binding TopFontSize}"

@@ -16,11 +16,15 @@ public sealed class AppSettings
 	// Comma-separated custom names/terms injected into ASR keyterms & protected from MT mistranslation
 	public string CustomNames { get; set; } = "";
 
-	// Appearance / UX v4.0 preferences
+	// Appearance / UX preferences
 	public string ThemePreset { get; set; } = "Carbon"; // Carbon | CinemaGlass | HighContrast
 	public string DisplayMode { get; set; } = "Feed";   // Feed | Cinema
 	public bool OriginalOnTop { get; set; } = true;
 	public bool UseSmallWhisperModel { get; set; }
+	public string LocalModelTier { get; set; } = "base"; // base | small | turbo
+	public bool EnableGpuAcceleration { get; set; } = true;
+	public bool EnableSentenceStitching { get; set; } = true;
+	public bool EnableGlassBlur { get; set; } = true;
 	public bool AutoCheckUpdates { get; set; } = true;
 
 	// "Auto" automatically selects the best available engine in ranked priority order
@@ -141,6 +145,11 @@ public sealed class AppSettings
 					cfg.CustomNames ??= "";
 					if (cfg.ThemePreset is not ("Carbon" or "CinemaGlass" or "HighContrast")) cfg.ThemePreset = "Carbon";
 					if (cfg.DisplayMode is not ("Feed" or "Cinema")) cfg.DisplayMode = "Feed";
+					if (string.IsNullOrWhiteSpace(cfg.LocalModelTier) || cfg.LocalModelTier is not ("base" or "small" or "turbo"))
+						cfg.LocalModelTier = cfg.UseSmallWhisperModel ? "small" : "base";
+					else if (cfg.LocalModelTier == "base" && cfg.UseSmallWhisperModel)
+						cfg.LocalModelTier = "small";
+					cfg.UseSmallWhisperModel = cfg.LocalModelTier == "small";
 					cfg.SonioxKey ??= "";
 					cfg.DeepgramKeyOrUrl ??= "";
 					cfg.GeminiKey ??= "";

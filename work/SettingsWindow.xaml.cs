@@ -158,7 +158,11 @@ public partial class SettingsWindow : Window
 		else RbModeFeed.IsChecked = true;
 		ChkDualMic.IsChecked = ResultSettings.IncludeMic;
 		ChkTrOnTop.IsChecked = !ResultSettings.OriginalOnTop;
-		ChkUseSmall.IsChecked = ResultSettings.UseSmallWhisperModel;
+		ChkGlassBlur.IsChecked = ResultSettings.EnableGlassBlur;
+		ChkEnableGpu.IsChecked = ResultSettings.EnableGpuAcceleration && LocalWhisperService.HasVulkanDriver;
+		ChkEnableGpu.IsEnabled = LocalWhisperService.HasVulkanDriver;
+		ChkStitch.IsChecked = ResultSettings.EnableSentenceStitching;
+		SelectModelTierRadio(ResultSettings.LocalModelTier);
 		RefreshSmallModelUi();
 		RefreshVocabList();
 
@@ -267,8 +271,18 @@ public partial class SettingsWindow : Window
 		TxtUniversalEnNote.Text = Loc.Get("universal_en_note");
 		LblCustomNames.Text = Loc.Get("lbl_custom_names");
 		TxtCustomNames.ToolTip = Loc.Get("custom_names_tip");
-		LblSmallModel.Text = Loc.Get("lbl_small_model");
+		LblChkGlassBlur.Text = Loc.Get("lbl_glass_blur");
+		LblChkGpu.Text = Loc.Get("lbl_gpu_accel");
+		LblChkStitch.Text = Loc.Get("lbl_sentence_stitch");
+		LblModelTierHeader.Text = Loc.Get("lbl_model_tier");
+		RbModelBase.Content = Loc.Get("model_base_desc");
+		TxtBaseBadge.Text = Loc.Get("model_builtin");
+		RbModelSmall.Content = Loc.Get("model_small_desc");
+		RbModelTurbo.Content = Loc.Get("model_turbo_desc");
 		BtnDownloadSmall.Content = Loc.Get("btn_dl_small");
+		BtnDownloadTurbo.Content = Loc.Get("btn_dl_small");
+		BtnDeleteSmall.Content = Loc.Get("btn_delete_model");
+		BtnDeleteTurbo.Content = Loc.Get("btn_delete_model");
 		LblThemePreset.Text = Loc.Get("lbl_theme_preset");
 		RbThemeCarbon.Content = Loc.Get("theme_carbon");
 		RbThemeCinema.Content = Loc.Get("theme_cinema");
@@ -584,13 +598,48 @@ public partial class SettingsWindow : Window
 		RbThemeCinema.IsChecked == true ? "CinemaGlass" :
 		RbThemeContrast.IsChecked == true ? "HighContrast" : "Carbon";
 
+	private string SelectedModelTier =>
+		RbModelTurbo.IsChecked == true && LocalWhisperService.IsTurboModelDownloaded ? "turbo" :
+		RbModelSmall.IsChecked == true && LocalWhisperService.IsSmallModelDownloaded ? "small" : "base";
+
+	private void SelectModelTierRadio(string? tier)
+	{
+		if (tier == "turbo" && LocalWhisperService.IsTurboModelDownloaded) RbModelTurbo.IsChecked = true;
+		else if (tier == "small" && LocalWhisperService.IsSmallModelDownloaded) RbModelSmall.IsChecked = true;
+		else RbModelBase.IsChecked = true;
+	}
+
+	private void ModelTier_Click(object sender, RoutedEventArgs e)
+	{
+		if (sender == RbModelSmall && !LocalWhisperService.IsSmallModelDownloaded)
+		{
+			RbModelBase.IsChecked = true;
+			BtnDownloadSmall_Click(BtnDownloadSmall, e);
+		}
+		else if (sender == RbModelTurbo && !LocalWhisperService.IsTurboModelDownloaded)
+		{
+			RbModelBase.IsChecked = true;
+			BtnDownloadTurbo_Click(BtnDownloadTurbo, e);
+		}
+	}
+
 	private void RefreshSmallModelUi()
 	{
 		bool hasSmall = LocalWhisperService.IsSmallModelDownloaded;
+		bool hasTurbo = LocalWhisperService.IsTurboModelDownloaded;
+
 		BtnDownloadSmall.Visibility = hasSmall ? Visibility.Collapsed : Visibility.Visible;
-		ChkUseSmall.Visibility = hasSmall ? Visibility.Visible : Visibility.Collapsed;
+		BtnDeleteSmall.Visibility = hasSmall ? Visibility.Visible : Visibility.Collapsed;
 		TxtSmallModelStatus.Visibility = hasSmall ? Visibility.Visible : Visibility.Collapsed;
 		if (hasSmall) TxtSmallModelStatus.Text = Loc.Get("lbl_small_ready");
+
+		BtnDownloadTurbo.Visibility = hasTurbo ? Visibility.Collapsed : Visibility.Visible;
+		BtnDeleteTurbo.Visibility = hasTurbo ? Visibility.Visible : Visibility.Collapsed;
+		TxtTurboModelStatus.Visibility = hasTurbo ? Visibility.Visible : Visibility.Collapsed;
+		if (hasTurbo) TxtTurboModelStatus.Text = Loc.Get("lbl_small_ready");
+
+		if (RbModelSmall.IsChecked == true && !hasSmall) RbModelBase.IsChecked = true;
+		if (RbModelTurbo.IsChecked == true && !hasTurbo) RbModelBase.IsChecked = true;
 	}
 
 	private async void BtnDownloadSmall_Click(object sender, RoutedEventArgs e)
@@ -600,10 +649,10 @@ public partial class SettingsWindow : Window
 		TxtSmallModelStatus.Foreground = Brushes.LightSteelBlue;
 		try
 		{
-			await LocalWhisperService.DownloadSmallModelAsync(
+			await LocalWhisperService.DownloadTierModelAsync("small",
 				(pct, msg) => Dispatcher.BeginInvoke(() => TxtSmallModelStatus.Text = msg),
 				CancellationToken.None);
-			ChkUseSmall.IsChecked = true;
+			RbModelSmall.IsChecked = true;
 			TxtSmallModelStatus.Foreground = Brushes.MediumAquamarine;
 			RefreshSmallModelUi();
 		}
@@ -611,7 +660,65 @@ public partial class SettingsWindow : Window
 		{
 			TxtSmallModelStatus.Foreground = Brushes.LightSalmon;
 			TxtSmallModelStatus.Text = ex.GetType().Name;
+		}
+		finally
+		{
 			BtnDownloadSmall.IsEnabled = true;
+		}
+	}
+
+	private async void BtnDeleteSmall_Click(object sender, RoutedEventArgs e)
+	{
+		BtnDeleteSmall.IsEnabled = false;
+		try
+		{
+			await LocalWhisperService.DeleteModelAsync("small");
+			if (RbModelSmall.IsChecked == true) RbModelBase.IsChecked = true;
+			RefreshSmallModelUi();
+		}
+		finally
+		{
+			BtnDeleteSmall.IsEnabled = true;
+		}
+	}
+
+	private async void BtnDownloadTurbo_Click(object sender, RoutedEventArgs e)
+	{
+		BtnDownloadTurbo.IsEnabled = false;
+		TxtTurboModelStatus.Visibility = Visibility.Visible;
+		TxtTurboModelStatus.Foreground = Brushes.LightSteelBlue;
+		try
+		{
+			await LocalWhisperService.DownloadTierModelAsync("turbo",
+				(pct, msg) => Dispatcher.BeginInvoke(() => TxtTurboModelStatus.Text = msg),
+				CancellationToken.None);
+			RbModelTurbo.IsChecked = true;
+			TxtTurboModelStatus.Foreground = Brushes.MediumAquamarine;
+			RefreshSmallModelUi();
+		}
+		catch (Exception ex)
+		{
+			TxtTurboModelStatus.Foreground = Brushes.LightSalmon;
+			TxtTurboModelStatus.Text = ex.GetType().Name;
+		}
+		finally
+		{
+			BtnDownloadTurbo.IsEnabled = true;
+		}
+	}
+
+	private async void BtnDeleteTurbo_Click(object sender, RoutedEventArgs e)
+	{
+		BtnDeleteTurbo.IsEnabled = false;
+		try
+		{
+			await LocalWhisperService.DeleteModelAsync("turbo");
+			if (RbModelTurbo.IsChecked == true) RbModelBase.IsChecked = true;
+			RefreshSmallModelUi();
+		}
+		finally
+		{
+			BtnDeleteTurbo.IsEnabled = true;
 		}
 	}
 
@@ -646,7 +753,11 @@ public partial class SettingsWindow : Window
 			ThemePreset = CurrentThemePreset,
 			DisplayMode = RbModeCinema.IsChecked == true ? "Cinema" : "Feed",
 			OriginalOnTop = ChkTrOnTop.IsChecked != true,
-			UseSmallWhisperModel = ChkUseSmall.IsChecked == true,
+			LocalModelTier = SelectedModelTier,
+			UseSmallWhisperModel = SelectedModelTier == "small",
+			EnableGpuAcceleration = ChkEnableGpu.IsChecked == true,
+			EnableSentenceStitching = ChkStitch.IsChecked == true,
+			EnableGlassBlur = ChkGlassBlur.IsChecked == true,
 			AutoCheckUpdates = ResultSettings.AutoCheckUpdates,
 			AudioSourceId = (CmbAudio.SelectedItem as AudioSourceOption)?.Id ?? "default",
 			IncludeMic = ChkDualMic.IsChecked == true,

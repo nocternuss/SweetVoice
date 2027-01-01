@@ -129,6 +129,33 @@ partial class Checks {
       Check(m1.Success && m2.Success && m2.ElapsedMs==0,"case-insensitive MT cache");
     }
 
+    // SweetVoice GPU/Streaming/Stitching/EchoGate/6D Speaker checks
+    var stab=new SpeechAcousticAnalyzer.LocalAgreementStabilizer();
+    Check(stab.Stabilize(1,"I think we should go")=="I think we should go","local agreement tick 1");
+    Check(stab.Stabilize(1,"I think we should leave now")=="I think we should leave now","local agreement tick 2 locks prefix");
+    Check(stab.Stabilize(1,"Eye think we should stay")=="I think we should stay","local agreement preserves locked prefix");
+    Check(stab.Stabilize(2,"Fresh line")=="Fresh line","local agreement resets on new utt");
+
+    var stitcher=new SentenceStitcher();
+    var st1=stitcher.TryStitch(10,0,"en","I really think that",1000);
+    var st2=stitcher.TryStitch(11,0,"en","he is coming soon.",2100);
+    var st3=stitcher.TryStitch(12,0,"en","Next sentence.",2600);
+    Check(!st1.Stitched && st2.Stitched && st2.UttId==10 && st2.MergedText=="I really think that he is coming soon.","sentence stitcher merges dangling clause");
+    Check(!st3.Stitched && st3.UttId==12,"sentence stitcher stops after terminal punctuation");
+
+    var echoGate=new DualMicEchoGate();
+    echoGate.RecordSystemRms(0.18f,5000);
+    Check(echoGate.IsLikelyAcousticBleed(0.04f,5080),"echo gate suppresses weak speaker bleed");
+    Check(!echoGate.IsLikelyAcousticBleed(0.15f,5080),"echo gate passes strong near-field user voice");
+    echoGate.RecordSystemTranscript("We should rotate to site B right now",5100);
+    Check(echoGate.IsLikelyEchoTranscript("should rotate to site B right now",5800),"echo gate drops delayed lexical echo");
+    Check(!echoGate.IsLikelyEchoTranscript("Okay I am coming with flash",5900),"echo gate keeps real user reply");
+
+    var spk6d=new SpeechAcousticAnalyzer.SpeakerClusterState();
+    int f1=spk6d.AssignSpeaker(new SpeechAcousticAnalyzer.VoiceSignature(135f,0.08f,0.60f,0.25f,0.10f,0.05f),1000);
+    int f2=spk6d.AssignSpeaker(new SpeechAcousticAnalyzer.VoiceSignature(138f,0.15f,0.10f,0.20f,0.45f,0.25f),2000);
+    Check(f1==0 && f2==1,"6D vocal formant clustering separates same-pitch speakers");
+
     // Speaker overlap / interruption test: Speaker 1 jumps in mid-draft over Speaker 0 at lower confidence!
     var ovRows=new List<(int id,int spk,string lang,string text,bool final)>();
     int oid=0;

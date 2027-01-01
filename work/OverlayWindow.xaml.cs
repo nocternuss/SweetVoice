@@ -36,25 +36,29 @@ public partial class OverlayWindow : Window
 	private Win32TrayIcon? _trayIcon;
 	private HwndSource? _hwndSource;
 
-	private static readonly SolidColorBrush StatusOkBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(52, 211, 153));
-	private static readonly SolidColorBrush StatusErrBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(248, 113, 113));
-	private static readonly SolidColorBrush StatusPausedBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(115, 122, 136));
-	private static readonly SolidColorBrush CleanHoverBarBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(204, 6, 8, 12));
+	private static readonly SolidColorBrush StatusOkBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(48, 209, 88));
+	private static readonly SolidColorBrush StatusOkHaloBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(42, 48, 209, 88));
+	private static readonly SolidColorBrush StatusErrBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(255, 95, 87));
+	private static readonly SolidColorBrush StatusErrHaloBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(48, 255, 95, 87));
+	private static readonly SolidColorBrush StatusPausedBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(122, 132, 150));
+	private static readonly SolidColorBrush StatusPausedHaloBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(26, 122, 132, 150));
+	private static readonly SolidColorBrush CleanHoverBarBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(228, 6, 8, 13));
 	private static readonly SolidColorBrush TransparentBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(0, 0, 0, 0));
-	private static readonly SolidColorBrush WaveLiveBrush = FreezeBrush(System.Windows.Media.Color.FromArgb(232, 52, 211, 153));
+	private static readonly Brush WaveLiveBrush = FreezeLinear(Color.FromRgb(56, 189, 248), Color.FromRgb(48, 209, 88));
 	private static readonly SolidColorBrush[] WaveIdleBrushes =
 	{
-		FreezeBrush(System.Windows.Media.Color.FromArgb(102, 255, 255, 255)),
-		FreezeBrush(System.Windows.Media.Color.FromArgb(153, 255, 255, 255)),
-		FreezeBrush(System.Windows.Media.Color.FromArgb(216, 255, 255, 255)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(104, 210, 224, 245)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(158, 226, 236, 250)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(218, 240, 246, 255)),
 		FreezeBrush(System.Windows.Media.Color.FromArgb(255, 255, 255, 255)),
-		FreezeBrush(System.Windows.Media.Color.FromArgb(216, 255, 255, 255)),
-		FreezeBrush(System.Windows.Media.Color.FromArgb(153, 255, 255, 255)),
-		FreezeBrush(System.Windows.Media.Color.FromArgb(102, 255, 255, 255))
+		FreezeBrush(System.Windows.Media.Color.FromArgb(218, 240, 246, 255)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(158, 226, 236, 250)),
+		FreezeBrush(System.Windows.Media.Color.FromArgb(104, 210, 224, 245))
 	};
 	private static readonly float[] WaveWeights = { 0.42f, 0.72f, 0.94f, 1.0f, 0.94f, 0.72f, 0.42f };
 
 	private static SolidColorBrush FreezeBrush(System.Windows.Media.Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+	private static LinearGradientBrush FreezeLinear(Color top, Color bottom) { var b = new LinearGradientBrush(top, bottom, 90); b.Freeze(); return b; }
 
 	private bool _isLocked;
 	private bool _isPaused;
@@ -71,7 +75,9 @@ public partial class OverlayWindow : Window
 	private string _baseStatusText = "Nova-3 EU";
 	private string _lastReplySpokenText = "";
 	private string _lastReplySpokenLang = "en";
-	private float _smoothLevel;
+	private Motion.Spring _levelSpring = Motion.Spring.At(0.0, 26.0);
+	private long _lastSpringTick;
+	private readonly Motion.Spring[] _barSprings = Enumerable.Range(0, 7).Select(i => Motion.Spring.At(i is 3 ? 10.5 : i is 2 or 4 ? 8.0 : i is 1 or 5 ? 5.5 : 3.5, 30.0)).ToArray();
 
 	private readonly Dictionary<int, UtteranceSlot> _slots = new Dictionary<int, UtteranceSlot>();
 	private readonly Dictionary<int, string> _speakerNames = new Dictionary<int, string>();
@@ -182,18 +188,8 @@ public partial class OverlayWindow : Window
 
 		SetupTrayIcon();
 		StartPipeline();
-		AnimateHeaderOpacity(0.92);
-		try
-		{
-			var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-			var dur = TimeSpan.FromMilliseconds(220);
-			OuterRim.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.0, 1.0, dur) { EasingFunction = ease });
-			OverlayScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.965, 1.0, dur) { EasingFunction = ease });
-			OverlayScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.965, 1.0, dur) { EasingFunction = ease });
-		}
-		catch
-		{
-		}
+		AnimateHeaderOpacity(0.94);
+		Motion.AnimateWindowEnter(OuterRim, OverlayScale, OverlayRise);
 		if (_cfg.AutoCheckUpdates)
 		{
 			_ = System.Threading.Tasks.Task.Run(async () =>
@@ -310,8 +306,6 @@ public partial class OverlayWindow : Window
 		{
 			OuterRim.BorderThickness = new Thickness(0);
 			GlassRoot.Background = TransparentBrush;
-			GlassRoot.BorderBrush = TransparentBrush;
-			GlassRoot.BorderThickness = new Thickness(0);
 			SheenOverlay.Visibility = Visibility.Collapsed;
 			TopSpecularLine.Visibility = Visibility.Collapsed;
 			ResizeGrip.Visibility = _mouseInside ? Visibility.Visible : Visibility.Collapsed;
@@ -321,10 +315,9 @@ public partial class OverlayWindow : Window
 		}
 		else if (theme == "HighContrast")
 		{
-			OuterRim.BorderThickness = new Thickness(1.5);
-			GlassRoot.BorderThickness = new Thickness(1);
-			GlassRoot.Background = FreezeBrush(Color.FromArgb(248, 0, 0, 0));
-			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(235, 255, 255, 255));
+			OuterRim.BorderThickness = new Thickness(1);
+			OuterRim.BorderBrush = FreezeBrush(Color.FromArgb(245, 255, 255, 255));
+			GlassRoot.Background = FreezeBrush(Color.FromArgb(250, 0, 0, 0));
 			SheenOverlay.Visibility = Visibility.Collapsed;
 			TopSpecularLine.Visibility = Visibility.Collapsed;
 			HeaderChrome.Background = TransparentBrush;
@@ -332,27 +325,23 @@ public partial class OverlayWindow : Window
 		}
 		else if (theme == "CinemaGlass" || isCinema)
 		{
-			OuterRim.BorderThickness = new Thickness(1.5);
-			GlassRoot.BorderThickness = new Thickness(1);
-			byte a = _cfg.EnableGlassBlur
-				? (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.45), 65, 175)
-				: (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.75), 80, 195);
-			GlassRoot.Background = new SolidColorBrush(Color.FromArgb(a, 5, 7, 11));
-			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(36, 255, 255, 255));
-			SheenOverlay.Visibility = Visibility.Collapsed;
-			TopSpecularLine.Visibility = Visibility.Collapsed;
+			OuterRim.BorderThickness = new Thickness(1);
+			OuterRim.BorderBrush = (Brush)FindResource("WindowOuterRimBrush");
+			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.15), 140, 224);
+			byte aBot = (byte)Math.Clamp(aTop + 14, 154, 240);
+			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 8, 11, 17), Color.FromArgb(aBot, 4, 5, 9));
+			SheenOverlay.Visibility = Visibility.Visible;
+			TopSpecularLine.Visibility = Visibility.Visible;
 			HeaderChrome.Background = TransparentBrush;
 			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
 		else
 		{
-			OuterRim.BorderThickness = new Thickness(1.5);
-			GlassRoot.BorderThickness = new Thickness(1);
-			byte a = _cfg.EnableGlassBlur
-				? (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.38), 115, 238)
-				: (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.55), 130, 250);
-			GlassRoot.Background = new SolidColorBrush(Color.FromArgb(a, 3, 4, 6));
-			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(46, 255, 255, 255));
+			OuterRim.BorderThickness = new Thickness(1);
+			OuterRim.BorderBrush = (Brush)FindResource("WindowOuterRimBrush");
+			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.75), 192, 246);
+			byte aBot = (byte)Math.Clamp(aTop + 8, 204, 252);
+			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 10, 13, 20), Color.FromArgb(aBot, 4, 5, 9));
 			SheenOverlay.Visibility = Visibility.Visible;
 			TopSpecularLine.Visibility = Visibility.Visible;
 			HeaderChrome.Background = TransparentBrush;
@@ -423,21 +412,20 @@ public partial class OverlayWindow : Window
 		double targetTop = bottomAnchored ? Math.Clamp(Top + (currentH - targetH), wa.Top, wa.Bottom - targetH) : Top;
 
 		MinHeight = collapsed ? 42.0 : 130.0;
-		OuterRim.CornerRadius = new CornerRadius(collapsed ? 23 : 18);
-		GlassRoot.CornerRadius = new CornerRadius(collapsed ? 22 : 17);
-		SheenOverlay.CornerRadius = new CornerRadius(collapsed ? 22 : 17);
+		OuterRim.CornerRadius = new CornerRadius(collapsed ? 22 : 18);
+		GlassRoot.CornerRadius = new CornerRadius(collapsed ? 21 : 17);
+		SheenOverlay.CornerRadius = new CornerRadius(collapsed ? 21 : 17);
+		HeaderChrome.Margin = collapsed ? new Thickness(10, 3, 8, 3) : new Thickness(8, 3, 8, 2);
 		SubtitleArea.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
 		ResizeGrip.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
 		UpdateHeaderLayout();
 
 		if (animate && IsLoaded)
 		{
-			var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-			var dur = TimeSpan.FromMilliseconds(210);
-			BeginAnimation(Window.HeightProperty, new DoubleAnimation(targetH, dur) { EasingFunction = ease });
+			BeginAnimation(Window.HeightProperty, new DoubleAnimation(targetH, Motion.Morph) { EasingFunction = Motion.EaseOut });
 			if (bottomAnchored && Math.Abs(targetTop - Top) > 0.5)
-				BeginAnimation(Window.TopProperty, new DoubleAnimation(targetTop, dur) { EasingFunction = ease });
-			AnimateHeaderOpacity(collapsed ? 0.88 : (_mouseInside ? 1.0 : 0.72));
+				BeginAnimation(Window.TopProperty, new DoubleAnimation(targetTop, Motion.Morph) { EasingFunction = Motion.EaseOut });
+			AnimateHeaderOpacity(collapsed ? 0.94 : (_mouseInside ? 1.0 : 0.78));
 		}
 		else
 		{
@@ -1028,6 +1016,8 @@ public partial class OverlayWindow : Window
 		if (_hasError && !isErr && msg.EndsWith("…")) return;
 		_hasError = isErr;
 		_lastError = isErr ? msg : "";
+		if (msg.Contains("Whisper AI (Built-in)", StringComparison.OrdinalIgnoreCase))
+			msg = msg.Replace("Whisper AI (Built-in)", "Whisper · Built-in", StringComparison.OrdinalIgnoreCase);
 		if (!isErr && !_isPaused)
 		{
 			_baseStatusText = msg.Contains('·') ? msg : (msg + " · " + SourceShortLabel());
@@ -1037,11 +1027,13 @@ public partial class OverlayWindow : Window
 		{
 			TxtStatus.Text = Loc.Get("status_paused");
 			StatusDot.Fill = StatusPausedBrush;
+			StatusHalo.Fill = StatusPausedHaloBrush;
 		}
 		else
 		{
 			TxtStatus.Text = isErr ? msg : _baseStatusText;
 			StatusDot.Fill = isErr ? StatusErrBrush : StatusOkBrush;
+			StatusHalo.Fill = isErr ? StatusErrHaloBrush : StatusOkHaloBrush;
 		}
 
 		if (isErr)
@@ -1097,14 +1089,19 @@ public partial class OverlayWindow : Window
 	private void UpdateVisualizerAndIdleFade()
 	{
 		UpdateHint();
-		float target = _isPaused ? 0f : _audio.CurrentLevel;
-		// Asymmetric spring envelope: fast attack, smooth exponential release
-		float alpha = target > _smoothLevel ? 0.44f : 0.22f;
-		_smoothLevel = _smoothLevel * (1f - alpha) + target * alpha;
-		if (_smoothLevel < 0.002f) _smoothLevel = 0f;
+		long nowTick = Environment.TickCount64;
+		double dt = _lastSpringTick == 0 ? 0.05 : Math.Clamp((nowTick - _lastSpringTick) / 1000.0, 0.008, 0.25);
+		_lastSpringTick = nowTick;
 
-		bool active = _smoothLevel >= 0.025f;
-		if (active) _wavePhase += 0.38;
+		float target = _isPaused ? 0f : _audio.CurrentLevel;
+		// Critically damped spring envelope (fast attack, silky organic release)
+		_levelSpring.Omega = target > _levelSpring.Value ? 30.0 : 14.0;
+		_levelSpring.Target = target;
+		float smoothLevel = (float)_levelSpring.Step(dt);
+		if (smoothLevel < 0.002f) smoothLevel = 0f;
+
+		bool active = smoothLevel >= 0.025f;
+		if (active) _wavePhase += dt * 7.8;
 
 		if (active != _waveWasActive)
 		{
@@ -1113,11 +1110,15 @@ public partial class OverlayWindow : Window
 				_waveBars[i].Background = active ? WaveLiveBrush : WaveIdleBrushes[i];
 		}
 
-		// Delta-gated 7-bar organic waveform: zero WPF layout writes when silent (0% idle CPU)
+		// Delta-gated 7-bar spring-sculpted acoustic waveform (zero idle CPU writes)
+		float[] idleRest = { 3.5f, 5.5f, 8.0f, 10.5f, 8.0f, 5.5f, 3.5f };
 		for (int i = 0; i < _waveBars.Length; i++)
 		{
-			float mod = active ? (0.76f + 0.24f * (float)Math.Sin(_wavePhase + i * 0.85)) : 1f;
-			float h = Math.Clamp(3f + _smoothLevel * 11.5f * WaveWeights[i] * mod, 3f, 14f);
+			float mod = active ? (0.72f + 0.28f * (float)Math.Sin(_wavePhase + i * 0.88)) : 1f;
+			double barTarget = active ? Math.Clamp(3.5f + smoothLevel * 10.5f * WaveWeights[i] * mod, 3.5f, 14f) : idleRest[i];
+			_barSprings[i].Omega = active ? 34.0 : 16.0;
+			_barSprings[i].Target = barTarget;
+			float h = (float)_barSprings[i].Step(dt);
 			if (MathF.Abs(h - _lastBars[i]) >= 0.02f)
 			{
 				_lastBars[i] = h;
@@ -1200,7 +1201,7 @@ public partial class OverlayWindow : Window
 				var ms=slot.FirstTranslationMs.Value;
 				string measured=ms<1?"<1":ms.ToString();
 				_showHint=false;
-				TxtStatus.Text=$"{_baseStatusText} · {Loc.Get("lag_label")} {measured} ms";
+				TxtStatus.Text=$"{_baseStatusText} · {measured} ms";
 			}
 			slot.TranslatedSource = upd.OriginalText;
 			slot.TranslatedText = upd.TranslatedText;

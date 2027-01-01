@@ -34,24 +34,26 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	private static readonly SolidColorBrush DefaultPillBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(20, 203, 213, 225)));
 	private static readonly SolidColorBrush DefaultPillBorderBrush = Freeze(new SolidColorBrush(Color.FromArgb(56, 203, 213, 225)));
 
-	// Flat editorial surfaces — zero card soup!
-	private static readonly SolidColorBrush ActiveRowBg = Freeze(new SolidColorBrush(Color.FromArgb(16, 255, 255, 255)));
+	// Liquid glass editorial surfaces — zero card soup!
+	private static readonly Brush ActiveRowBg = FreezeGrad(Color.FromArgb(20, 255, 255, 255), Color.FromArgb(10, 255, 255, 255));
 	private static readonly SolidColorBrush SettledRowBg = Freeze(new SolidColorBrush(Color.FromArgb(0, 255, 255, 255)));
-	private static readonly SolidColorBrush ActiveRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)));
+	private static readonly SolidColorBrush ActiveRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)));
 	private static readonly SolidColorBrush SettledRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(12, 255, 255, 255)));
-	private static readonly SolidColorBrush CinemaRowBg = Freeze(new SolidColorBrush(Color.FromArgb(148, 8, 10, 14)));
-	private static readonly SolidColorBrush CleanRowBg = Freeze(new SolidColorBrush(Color.FromArgb(204, 3, 4, 7)));
+	private static readonly Brush CinemaRowBg = FreezeGrad(Color.FromArgb(182, 8, 11, 17), Color.FromArgb(196, 4, 5, 9));
+	private static readonly Brush CleanRowBg = FreezeGrad(Color.FromArgb(234, 9, 12, 18), Color.FromArgb(244, 3, 4, 8));
+	private static readonly Brush CleanRowBorder = FreezeGrad(Color.FromArgb(50, 255, 255, 255), Color.FromArgb(18, 255, 255, 255));
 	private static readonly SolidColorBrush CinemaRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(0, 255, 255, 255)));
-	private static readonly SolidColorBrush ContrastRowBg = Freeze(new SolidColorBrush(Color.FromArgb(245, 0, 0, 0)));
-	private static readonly SolidColorBrush ContrastRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)));
+	private static readonly SolidColorBrush ContrastRowBg = Freeze(new SolidColorBrush(Color.FromArgb(248, 0, 0, 0)));
+	private static readonly SolidColorBrush ContrastRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(210, 255, 255, 255)));
 
 	private static readonly SolidColorBrush ActiveFinalText = Freeze(new SolidColorBrush(Color.FromRgb(248, 250, 252)));
-	private static readonly SolidColorBrush ActiveLiveText = Freeze(new SolidColorBrush(Color.FromRgb(226, 232, 240)));
-	private static readonly SolidColorBrush SettledText = Freeze(new SolidColorBrush(Color.FromRgb(218, 224, 234)));
-	private static readonly SolidColorBrush OrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(138, 148, 166)));
+	private static readonly SolidColorBrush ActiveLiveText = Freeze(new SolidColorBrush(Color.FromRgb(234, 240, 248)));
+	private static readonly SolidColorBrush SettledText = Freeze(new SolidColorBrush(Color.FromRgb(220, 226, 236)));
+	private static readonly SolidColorBrush OrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(148, 159, 178)));
 	private static readonly SolidColorBrush ContrastOrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(253, 224, 71)));
 
 	private static SolidColorBrush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
+	private static LinearGradientBrush FreezeGrad(Color top, Color bot) { var b = new LinearGradientBrush(top, bot, 90); b.Freeze(); return b; }
 
 	private static SolidColorBrush[] BuildBrushes(byte alpha)
 	{
@@ -203,6 +205,8 @@ public sealed class HistoryRow : INotifyPropertyChanged
 				Notify(nameof(TextAlign));
 				Notify(nameof(RowCorner));
 				Notify(nameof(RowPad));
+				Notify(nameof(RowMargin));
+				Notify(nameof(RowBorderThick));
 			}
 		}
 	}
@@ -210,8 +214,10 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	public Visibility StripeVis => _isCleanMode ? Visibility.Collapsed : Visibility.Visible;
 	public HorizontalAlignment RowAlign => _isCleanMode ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
 	public TextAlignment TextAlign => _isCleanMode ? TextAlignment.Center : TextAlignment.Left;
-	public CornerRadius RowCorner => _isCleanMode ? new CornerRadius(10) : new CornerRadius(8);
-	public Thickness RowPad => _isCleanMode ? new Thickness(14, 6, 14, 7) : new Thickness(8, 6, 10, 7);
+	public CornerRadius RowCorner => _isCleanMode ? new CornerRadius(12) : new CornerRadius(9);
+	public Thickness RowPad => _isCleanMode ? new Thickness(18, 8, 18, 9) : new Thickness(10, 7, 12, 8);
+	public Thickness RowMargin => _isCleanMode ? new Thickness(0, 0, 0, 7) : new Thickness(0, 0, 4, 4);
+	public Thickness RowBorderThick => _isCleanMode ? new Thickness(1) : (_themePreset == "HighContrast" ? new Thickness(1) : new Thickness(0, 0, 0, 1));
 
 	public string ThemePreset
 	{
@@ -284,15 +290,15 @@ public sealed class HistoryRow : INotifyPropertyChanged
 		? YouPillBorderBrush
 		: (_speakerId >= 0 ? PillBorderBrushes[_speakerId % PillBorderBrushes.Length] : DefaultPillBorderBrush);
 
-	public SolidColorBrush RowBgBrush => _themePreset == "HighContrast"
+	public Brush RowBgBrush => _themePreset == "HighContrast"
 		? ContrastRowBg
 		: (_isCleanMode ? CleanRowBg : (_isCinemaMode ? CinemaRowBg : (_isActive ? ActiveRowBg : SettledRowBg)));
 
-	public SolidColorBrush RowBorderBrush => _themePreset == "HighContrast"
+	public Brush RowBorderBrush => _themePreset == "HighContrast"
 		? ContrastRowBorder
-		: (_isCleanMode || _isCinemaMode ? CinemaRowBorder : (_isActive ? ActiveRowBorder : SettledRowBorder));
+		: (_isCleanMode ? CleanRowBorder : (_isCinemaMode ? CinemaRowBorder : (_isActive ? ActiveRowBorder : SettledRowBorder)));
 
-	public double RowOpacity => _isActive ? 1.0 : 0.84;
+	public double RowOpacity => _isCleanMode ? 1.0 : (_isActive ? 1.0 : 0.88);
 
 	public SolidColorBrush TranslatedBrush => _isActive
 		? (_isFinal ? ActiveFinalText : ActiveLiveText)

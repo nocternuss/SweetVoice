@@ -99,6 +99,7 @@ public partial class SettingsWindow : Window
 	{
 		_isStartup = isStartup;
 		InitializeComponent();
+		LoadCrispBrandLogo();
 		MaxHeight = SystemParameters.WorkArea.Height;
 
 		ResultSettings = current.Copy();
@@ -190,6 +191,25 @@ public partial class SettingsWindow : Window
 		{
 			if (DialogResult != true) Loc.Current = ResultSettings.UiLanguage;
 		};
+	}
+
+	private void LoadCrispBrandLogo()
+	{
+		try
+		{
+			var uri = new Uri("pack://application:,,,/SweetVoice;component/app.ico", UriKind.Absolute);
+			var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(
+				uri,
+				System.Windows.Media.Imaging.BitmapCreateOptions.None,
+				System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+			System.Windows.Media.Imaging.BitmapFrame? best = decoder.Frames
+				.OrderByDescending(f => f.PixelWidth)
+				.FirstOrDefault();
+			if (best != null) BrandLogoImg.Source = best;
+		}
+		catch
+		{
+		}
 	}
 
 	private void BindLanguageCombos(string? preferredSrc, string? preferredTgt)
@@ -287,8 +307,16 @@ public partial class SettingsWindow : Window
 			BtnUpdateNow.Content = Loc.Get("upd_btn");
 		}
 		RefreshSmallModelUi();
-		BtnCloseTop.ToolTip = Loc.Get("tip_close");
+		TxtVersionChip.Text = "v" + UpdateService.CurrentVersionShort;
 		BtnSwapLang.ToolTip = Loc.Get("tip_swap");
+		BtnCloseDot.ToolTip = Loc.Get("tip_close");
+		TxtHkHide.Text = Loc.Get("hk_hide");
+		TxtHkPause.Text = Loc.Get("hk_pause");
+		TxtHkLock.Text = Loc.Get("hk_lock");
+		TxtHkReply.Text = Loc.Get("hk_reply");
+		TxtHkCopy.Text = Loc.Get("hk_copy");
+		TxtHkBrief.Text = Loc.Get("hk_brief");
+		TxtHkSpeak.Text = Loc.Get("hk_speak");
 
 		LblSourceLang.Text = Loc.Get("lbl_source_lang");
 		LblTargetLang.Text = Loc.Get("lbl_target_lang");
@@ -494,8 +522,8 @@ public partial class SettingsWindow : Window
 
 	private void HighlightQuickStartCard(string activeTag)
 	{
-		var onBorder = new SolidColorBrush(Color.FromRgb(52, 211, 153));
-		var offBorder = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255));
+		var onBorder = new SolidColorBrush(Color.FromRgb(48, 209, 88));
+		var offBorder = (Brush)FindResource("CardBorderBrush");
 		BtnQsGaming.BorderBrush = activeTag == "gaming" ? onBorder : offBorder;
 		BtnQsMedia.BorderBrush = activeTag == "media" ? onBorder : offBorder;
 		BtnQsMeeting.BorderBrush = activeTag == "meeting" ? onBorder : offBorder;
@@ -519,33 +547,13 @@ public partial class SettingsWindow : Window
 
 	private void AnimateWindowEntrance()
 	{
-		try
-		{
-			var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
-			var dur = TimeSpan.FromMilliseconds(210);
-			WindowShell.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.0, 1.0, dur) { EasingFunction = ease });
-			WindowScale.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(0.965, 1.0, dur) { EasingFunction = ease });
-			WindowScale.BeginAnimation(ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(0.965, 1.0, dur) { EasingFunction = ease });
-		}
-		catch
-		{
-		}
+		Motion.AnimateWindowEnter(WindowShell, WindowScale, WindowRise);
 	}
 
 	private void AnimatePanelIn(StackPanel panel)
 	{
 		if (!IsLoaded) return;
-		try
-		{
-			var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
-			var dur = TimeSpan.FromMilliseconds(185);
-			panel.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.0, 1.0, dur) { EasingFunction = ease });
-			if (panel.RenderTransform is TranslateTransform tt)
-				tt.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(10.0, 0.0, dur) { EasingFunction = ease });
-		}
-		catch
-		{
-		}
+		Motion.AnimatePanelIn(panel);
 	}
 
 	private void BtnMinDot_Click(object sender, RoutedEventArgs e)
@@ -581,10 +589,26 @@ public partial class SettingsWindow : Window
 	private void UpdatePageTitle()
 	{
 		if (TxtPageTitle == null) return;
-		if (NavAppearance.IsChecked == true) TxtPageTitle.Text = Loc.Get("nav_appearance");
-		else if (NavEngines.IsChecked == true) TxtPageTitle.Text = Loc.Get("nav_engines");
-		else if (NavVocab.IsChecked == true) TxtPageTitle.Text = Loc.Get("nav_vocab");
-		else TxtPageTitle.Text = Loc.Get("nav_audio");
+		if (NavAppearance.IsChecked == true)
+		{
+			TxtPageTitle.Text = Loc.Get("nav_appearance");
+			if (TxtPageSub != null) TxtPageSub.Text = Loc.Get("sub_appearance");
+		}
+		else if (NavEngines.IsChecked == true)
+		{
+			TxtPageTitle.Text = Loc.Get("nav_engines");
+			if (TxtPageSub != null) TxtPageSub.Text = Loc.Get("sub_engines");
+		}
+		else if (NavVocab.IsChecked == true)
+		{
+			TxtPageTitle.Text = Loc.Get("nav_vocab");
+			if (TxtPageSub != null) TxtPageSub.Text = Loc.Get("sub_vocab");
+		}
+		else
+		{
+			TxtPageTitle.Text = Loc.Get("nav_audio");
+			if (TxtPageSub != null) TxtPageSub.Text = Loc.Get("sub_audio");
+		}
 	}
 
 	private void AppearancePreview_Changed(object sender, RoutedEventArgs e)
@@ -602,36 +626,36 @@ public partial class SettingsWindow : Window
 		bool trTop = ChkTrOnTop.IsChecked == true;
 		if (theme == "HighContrast")
 		{
-			PreviewSurface.CornerRadius = new CornerRadius(11);
-			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(250, 0, 0, 0));
+			PreviewSurface.CornerRadius = new CornerRadius(13);
+			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(252, 0, 0, 0));
 			PreviewSurface.BorderBrush = Brushes.White;
 		}
 		else if (CurrentDisplayMode == "Clean")
 		{
-			PreviewSurface.CornerRadius = new CornerRadius(10);
-			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(204, 3, 4, 7));
-			PreviewSurface.BorderBrush = Brushes.Transparent;
+			PreviewSurface.CornerRadius = new CornerRadius(12);
+			PreviewSurface.Background = new LinearGradientBrush(Color.FromArgb(236, 8, 10, 16), Color.FromArgb(244, 4, 5, 8), 90);
+			PreviewSurface.BorderBrush = (Brush)FindResource("CardBorderBrush");
 		}
 		else if (CurrentDisplayMode == "Compact")
 		{
-			byte a = (byte)Math.Clamp((int)(op * 2.45), 115, 245);
-			PreviewSurface.CornerRadius = new CornerRadius(20);
-			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(a, 5, 7, 11));
-			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(52, 255, 255, 255));
+			byte a = (byte)Math.Clamp((int)(op * 2.75), 180, 248);
+			PreviewSurface.CornerRadius = new CornerRadius(22);
+			PreviewSurface.Background = new LinearGradientBrush(Color.FromArgb(a, 10, 13, 20), Color.FromArgb((byte)Math.Min(252, a + 6), 4, 5, 8), 90);
+			PreviewSurface.BorderBrush = (Brush)FindResource("WindowOuterRimBrush");
 		}
 		else if (theme == "CinemaGlass")
 		{
-			PreviewSurface.CornerRadius = new CornerRadius(11);
-			byte a = (byte)Math.Clamp((int)(op * 1.45), 60, 175);
-			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(a, 5, 7, 11));
-			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(30, 255, 255, 255));
+			PreviewSurface.CornerRadius = new CornerRadius(14);
+			byte a = (byte)Math.Clamp((int)(op * 2.15), 140, 215);
+			PreviewSurface.Background = new LinearGradientBrush(Color.FromArgb(a, 8, 11, 17), Color.FromArgb((byte)Math.Min(232, a + 12), 4, 5, 9), 90);
+			PreviewSurface.BorderBrush = (Brush)FindResource("WindowOuterRimBrush");
 		}
 		else
 		{
-			PreviewSurface.CornerRadius = new CornerRadius(11);
-			byte a = (byte)Math.Clamp((int)(op * 2.55), 85, 250);
-			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(a, 11, 13, 18));
-			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255));
+			PreviewSurface.CornerRadius = new CornerRadius(14);
+			byte a = (byte)Math.Clamp((int)(op * 2.82), 195, 250);
+			PreviewSurface.Background = new LinearGradientBrush(Color.FromArgb(a, 10, 13, 20), Color.FromArgb((byte)Math.Min(252, a + 4), 4, 5, 8), 90);
+			PreviewSurface.BorderBrush = (Brush)FindResource("WindowOuterRimBrush");
 		}
 		string orig = "Attends, je suis juste derrière toi.";
 		string tr = Loc.Current == "tr" ? "Bekle, hemen arkandayım." : "Wait, I'm right behind you.";

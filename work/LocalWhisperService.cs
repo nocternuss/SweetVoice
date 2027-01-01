@@ -42,7 +42,9 @@ internal static class LocalWhisperService
 	private static bool _runtimeConfigured;
 
 	internal static bool PreferGpu { get; set; } = true;
+	internal static bool AllowEnglishMixing { get; set; } = false;
 	internal static string PreferredTier { get; set; } = "base"; // base | small | turbo
+	private static int _autoLatinStreak;
 	internal static bool PreferSmallModel
 	{
 		get => PreferredTier == "small";
@@ -395,11 +397,43 @@ internal static class LocalWhisperService
 			}
 
 			string finalText = sb.ToString().Trim();
-			if (lockedIso.Length == 2 && lockedIso != "en" && finalText.Length > 0)
+			if (finalText.Length == 0) return ("", detected);
+
+			// Guard 1: When user locked a Latin-script language (e.g. FR/TR/EN/DE/ES),
+			// reject any non-Latin Whisper hallucination (Arabic/Cyrillic/CJK/Hindi)!
+			if (IsLatinLang(lockedIso) && ContainsNonLatinScript(finalText))
 			{
-				if (detected != lockedIso && detected != "en") detected = lockedIso;
-				string lexical = LangDetector.Detect(finalText, "auto", lockedIso, lockedIso == "tr" ? "en" : "tr");
-				detected = lexical == "en" ? "en" : lockedIso;
+				return ("", "");
+			}
+
+			// Guard 2: In Auto mode, once Latin speech is established, drop short noisy non-Latin
+			// hallucinations (e.g. Whisper guessing Arabic/Welsh/CJK on a 1s French breath/slang clip).
+			if (whisperLang == "auto")
+			{
+				if (ContainsNonLatinScript(finalText))
+				{
+					int wc = finalText.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+					if (_autoLatinStreak >= 2 && wc <= 4) return ("", "");
+					_autoLatinStreak = 0;
+				}
+				else if (finalText.Length >= 4)
+				{
+					_autoLatinStreak = Math.Min(10, _autoLatinStreak + 1);
+				}
+			}
+
+			if (lockedIso.Length == 2 && lockedIso != "en")
+			{
+				if (!AllowEnglishMixing)
+				{
+					detected = lockedIso;
+				}
+				else
+				{
+					if (detected != lockedIso && detected != "en") detected = lockedIso;
+					string lexical = LangDetector.Detect(finalText, "auto", lockedIso, lockedIso == "tr" ? "en" : "tr");
+					detected = lexical == "en" ? "en" : lockedIso;
+				}
 			}
 			else if (lockedIso == "en")
 			{
@@ -413,13 +447,42 @@ internal static class LocalWhisperService
 		}
 	}
 
+	internal static void ResetSessionBias() => _autoLatinStreak = 0;
+
+	internal static bool IsLatinLang(string? iso) => iso is
+		"en" or "fr" or "tr" or "de" or "es" or "it" or "pt" or "nl" or "pl" or "sv" or "ro";
+
+	internal static bool ContainsNonLatinScript(string text)
+	{
+		if (string.IsNullOrEmpty(text)) return false;
+		int nonLatin = 0, latin = 0;
+		foreach (char c in text)
+		{
+			if ((c >= '\u0600' && c <= '\u06FF') || // Arabic
+			    (c >= '\u0750' && c <= '\u077F') || // Arabic Supplement
+			    (c >= '\u0400' && c <= '\u04FF') || // Cyrillic
+			    (c >= '\u0900' && c <= '\u097F') || // Devanagari
+			    (c >= '\u3040' && c <= '\u30FF') || // Kana
+			    (c >= '\uAC00' && c <= '\uD7AF') || // Hangul
+			    (c >= '\u4E00' && c <= '\u9FFF'))   // CJK
+			{
+				nonLatin++;
+			}
+			else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '\u00C0' && c <= '\u024F'))
+			{
+				latin++;
+			}
+		}
+		return nonLatin >= 2 && (latin == 0 || nonLatin * 3 >= latin);
+	}
+
 	private static string BuildPrompt(string lockedIso, string? customNames)
 	{
 		StringBuilder sb = new();
-		if (lockedIso == "fr") sb.Append("Français naturel et quelques mots d'anglais.");
+		if (lockedIso == "fr") sb.Append(AllowEnglishMixing ? "Français naturel et quelques mots d'anglais." : "Français naturel parlé.");
 		else if (lockedIso == "en") sb.Append("Natural spoken English.");
-		else if (lockedIso == "tr") sb.Append("Doğal konuşma Türkçesi ve ara sıra İngilizce terimler.");
-		else if (lockedIso.Length == 2) sb.Append("Natural speech with occasional English terms.");
+		else if (lockedIso == "tr") sb.Append(AllowEnglishMixing ? "Doğal konuşma Türkçesi ve ara sıra İngilizce terimler." : "Doğal konuşma Türkçesi.");
+		else if (lockedIso.Length == 2 && AllowEnglishMixing) sb.Append("Natural speech with occasional English terms.");
 		if (!string.IsNullOrWhiteSpace(customNames))
 		{
 			var names = customNames.Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

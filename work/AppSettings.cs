@@ -12,6 +12,7 @@ public sealed class AppSettings
 	public string UiLanguage { get; set; } = "en";
 	public string SourceIso { get; set; } = "auto";
 	public string TargetIso { get; set; } = "tr";
+	public bool AllowEnglishMixing { get; set; } = false;
 
 	// Comma-separated custom names/terms injected into ASR keyterms & protected from MT mistranslation
 	public string CustomNames { get; set; } = "";

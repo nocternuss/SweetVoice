@@ -109,7 +109,7 @@ public static class Loc
 		["copy_tr"] = ("Copy translation", "Çeviriyi kopyala", "Copier la traduction"),
 		["copy_both"] = ("Copy both", "İkisini kopyala", "Copier les deux"),
 		["row_copied"] = ("Copied", "Kopyalandı", "Copié"),
-		["universal_en_note"] = ("English words are automatically understood in every language.", "İngilizce kelimeler tüm dillerde otomatik algılanır.", "L’anglais est compris automatiquement dans chaque langue."),
+		["universal_en_note"] = ("Also recognize English words (+EN)", "İngilizceyi de birlikte algıla (+EN)", "Détecter aussi l’anglais (+EN)"),
 		// v5.0 Studio UI, Dual Channel, Dictionary, Quick Reply, AI Notes
 		["nav_audio"] = ("Live & Audio", "Canlı & Ses", "Audio & Langues"),
 		["nav_appearance"] = ("Appearance", "Görünüm", "Apparence"),

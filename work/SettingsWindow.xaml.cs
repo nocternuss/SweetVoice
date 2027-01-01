@@ -157,6 +157,7 @@ public partial class SettingsWindow : Window
 		if (ResultSettings.DisplayMode == "Cinema") RbModeCinema.IsChecked = true;
 		else RbModeFeed.IsChecked = true;
 		ChkDualMic.IsChecked = ResultSettings.IncludeMic;
+		ChkAllowEnMix.IsChecked = ResultSettings.AllowEnglishMixing;
 		ChkTrOnTop.IsChecked = !ResultSettings.OriginalOnTop;
 		ChkGlassBlur.IsChecked = ResultSettings.EnableGlassBlur;
 		ChkEnableGpu.IsChecked = ResultSettings.EnableGpuAcceleration && LocalWhisperService.HasVulkanDriver;
@@ -749,6 +750,7 @@ public partial class SettingsWindow : Window
 			UiLanguage = CurrentUiLang,
 			SourceIso = (CmbSource.SelectedItem as LangOption)?.Iso ?? "auto",
 			TargetIso = (CmbTarget.SelectedItem as LangOption)?.Iso ?? "tr",
+			AllowEnglishMixing = ChkAllowEnMix.IsChecked == true,
 			CustomNames = (TxtCustomNames.Text ?? "").Trim(),
 			ThemePreset = CurrentThemePreset,
 			DisplayMode = RbModeCinema.IsChecked == true ? "Cinema" : "Feed",

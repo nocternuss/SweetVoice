@@ -287,7 +287,9 @@ public partial class OverlayWindow : Window
 		}
 		ApplyCinemaVisibility();
 
-		TxtLangPill.Text = LangOption.ShortFor(_cfg.SourceIso) + " → " + LangOption.ShortFor(_cfg.TargetIso);
+		string srcPill = LangOption.ShortFor(_cfg.SourceIso);
+		if (_cfg.AllowEnglishMixing && _cfg.SourceIso is not ("auto" or "en" or "")) srcPill += "+EN";
+		TxtLangPill.Text = srcPill + " → " + LangOption.ShortFor(_cfg.TargetIso);
 		TxtAudioPill.Text = SourceShortLabel();
 	}
 
@@ -401,6 +403,25 @@ public partial class OverlayWindow : Window
 		AddPair("quick_tr_en", "tr", "en");
 		AddPair("quick_fr_en", "fr", "en");
 		AddPair("quick_en_fr", "en", "fr");
+
+		if (_cfg.SourceIso is not ("auto" or "en" or ""))
+		{
+			cm.Items.Add(new Separator());
+			System.Windows.Controls.MenuItem enMixItem = new System.Windows.Controls.MenuItem
+			{
+				Header = (_cfg.AllowEnglishMixing ? "●  " : "    ") + Loc.Get("universal_en_note"),
+				Foreground = _cfg.AllowEnglishMixing ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(163, 230, 53)) : System.Windows.Media.Brushes.White,
+				Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 17, 23))
+			};
+			enMixItem.Click += (_, _) =>
+			{
+				_cfg.AllowEnglishMixing = !_cfg.AllowEnglishMixing;
+				_cfg.Save();
+				ApplyVisualSettings();
+				StartPipeline();
+			};
+			cm.Items.Add(enMixItem);
+		}
 
 		cm.Items.Add(new Separator());
 

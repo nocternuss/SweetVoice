@@ -129,6 +129,8 @@ public sealed partial class TranslationEngine : IDisposable
 		Stop();
 		_cfg = cfg;
 		LocalWhisperService.PreferGpu = cfg.EnableGpuAcceleration;
+		LocalWhisperService.AllowEnglishMixing = cfg.AllowEnglishMixing;
+		LocalWhisperService.ResetSessionBias();
 		LocalWhisperService.PreferredTier = string.IsNullOrWhiteSpace(cfg.LocalModelTier)
 			? (cfg.UseSmallWhisperModel ? "small" : "base")
 			: cfg.LocalModelTier;
@@ -718,8 +720,9 @@ public sealed partial class TranslationEngine : IDisposable
 		bool isRelay = keyOrUrl.StartsWith("wss://", StringComparison.OrdinalIgnoreCase) ||
 		               keyOrUrl.StartsWith("ws://", StringComparison.OrdinalIgnoreCase);
 
-		// Dedicated mode keeps two separate language-locked streams.
-		if (!isRelay && string.Equals(_cfg.SourceIso, "en+fr", StringComparison.OrdinalIgnoreCase))
+		// Dedicated dual-socket FR+EN mode keeps two strictly monolingual streams (ZERO Arabic/3rd-language drift!)
+		if (!isRelay && (string.Equals(_cfg.SourceIso, "en+fr", StringComparison.OrdinalIgnoreCase) ||
+		    (_cfg.AllowEnglishMixing && string.Equals(_cfg.SourceIso, "fr", StringComparison.OrdinalIgnoreCase))))
 		{
 			await RunDeepgramDualEnFrLoopAsync(keyOrUrl, ct);
 			return;
@@ -729,7 +732,7 @@ public sealed partial class TranslationEngine : IDisposable
 		bool useEu = true;
 		string dgModel = "nova-3";
 		bool useKeyterms = true;
-		bool useUniversalEn = true;
+		bool useUniversalEn = _cfg.AllowEnglishMixing;
 
 		while (!ct.IsCancellationRequested)
 		{
@@ -843,8 +846,8 @@ public sealed partial class TranslationEngine : IDisposable
 				string host = useEu ? "api.eu.deepgram.com" : "api.deepgram.com";
 				string regionTag = useEu ? "EU" : "US";
 				string baseUri=$"wss://{host}/v1/listen?model=nova-3";
-				Uri uriFr = new Uri(baseUri+ListenOptions("fr",_streamSampleRate, includeKeyterms: useKeyterms));
-				Uri uriEn = new Uri(baseUri+ListenOptions("en",_streamSampleRate, includeKeyterms: useKeyterms));
+				Uri uriFr = new Uri(baseUri+ListenOptions("fr",_streamSampleRate, includeKeyterms: useKeyterms, customNames: _cfg.CustomNames, universalEn: false));
+				Uri uriEn = new Uri(baseUri+ListenOptions("en",_streamSampleRate, includeKeyterms: useKeyterms, customNames: _cfg.CustomNames, universalEn: false));
 
 				OnStatus?.Invoke($"Nova-3 {regionTag} (FR+EN)…", false);
 				await Task.WhenAll(

@@ -155,6 +155,9 @@ partial class Checks {
     int f1=spk6d.AssignSpeaker(new SpeechAcousticAnalyzer.VoiceSignature(135f,0.08f,0.60f,0.25f,0.10f,0.05f),1000);
     int f2=spk6d.AssignSpeaker(new SpeechAcousticAnalyzer.VoiceSignature(138f,0.15f,0.10f,0.20f,0.45f,0.25f),2000);
     Check(f1==0 && f2==1,"6D vocal formant clustering separates same-pitch speakers");
+    Check(LocalWhisperService.ContainsNonLatinScript("مرحبا كيف حالك"),"detects Arabic hallucination script");
+    Check(!LocalWhisperService.ContainsNonLatinScript("C'est vraiment carré, on y va"),"allows clean French Latin text");
+    Check(!new AppSettings().AllowEnglishMixing,"allow English mixing defaults off for strict language lock");
 
     // Speaker overlap / interruption test: Speaker 1 jumps in mid-draft over Speaker 0 at lower confidence!
     var ovRows=new List<(int id,int spk,string lang,string text,bool final)>();

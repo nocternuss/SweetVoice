@@ -20,11 +20,12 @@ public sealed partial class TranslationEngine
             if (safeHint.Length == 2 && confidence >= 0.72) return safeHint;
             return LangDetector.Detect(text, "en+fr", safeHint, _cfg.TargetIso, confidence);
         }
-        // Universal English awareness: when user picks a non-English language (e.g. FR/DE/TR),
-        // never drift into random third languages — keep selected language or English if spoken/mixed in English!
         string src = (_cfg.SourceIso ?? "auto").Trim().ToLowerInvariant();
         if (src is not ("auto" or "en" or "") && src.Length == 2)
         {
+            // Strict single-language lock when AllowEnglishMixing is OFF (zero cross-language drift!)
+            if (!_cfg.AllowEnglishMixing) return src;
+            // When AllowEnglishMixing is ON, only allow selected language or English — never Arabic/random 3rd language!
             string h = (hint ?? "").Trim().ToLowerInvariant();
             if (h.Length > 2 && h[2] == '-') h = h[..2];
             if (h == "en" && confidence >= 0.76) return "en";

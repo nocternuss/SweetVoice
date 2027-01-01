@@ -321,6 +321,18 @@ partial class Checks {
     Send(3,0,"fr","On passe par la gauche ?","Soldan mı gidelim?",false);
     Render(w,"Feed",700,320);
     Render(w,"Compact",460,275);
+    var enCfg=new AppSettings{UiLanguage="en",SourceIso="auto",TargetIso="en",OpacityPct=88};
+    Loc.Current="en";
+    var wEn=new OverlayWindow(enCfg);
+    status.Invoke(wEn,new object[]{"Whisper AI (Built-in)",false});
+    void SendEn(int id,int speaker,string lang,string orig,string tr,bool final){
+      typeof(OverlayWindow).GetMethod("HandleSubtitleUpdate",flags)!.Invoke(wEn,new object[]{new SubtitleUpdate{UttId=id,SpeakerId=speaker,DetectedLang=lang,OriginalText=orig,TranslatedText=tr,IsFinal=final}});
+    }
+    SendEn(1,0,"fr","Attends, je suis juste derrière toi.","Wait, I'm right behind you.",true);
+    SendEn(2,1,"tr","Köprünün yanında iki kişi var.","There are two people by the bridge.",true);
+    SendEn(3,0,"fr","On passe par la gauche ?","Should we go left?",false);
+    Render(wEn,"Feed-en",680,248);
+    Loc.Current="tr";
     var history=(System.Collections.Generic.IList<HistoryRow>)((System.ComponentModel.ICollectionView)w.FeedList.ItemsSource).SourceCollection;
     Send(4,1,"en","I can stay.","Kalabilirim.",false);
     Send(4,1,"en","I cannot stay.","",false);

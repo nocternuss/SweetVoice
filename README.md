@@ -1,18 +1,65 @@
-﻿# CanliCeviri v4.0 — Real-Time Live Voice Translation Overlay
+﻿# CanliCeviri
 
-**Zero API key required.** Download `CanliCeviri.exe` from [Releases](https://github.com/nocternuss/CanliCeviri/releases/latest) and run it on any Windows 10/11 (x64) PC — embedded Whisper AI (`ggml-base-q5_1`), VC++ runtimes, and .NET runtime are bundled inside the single file.
+A floating Windows subtitle overlay that translates live audio from games, Discord, browsers, or your microphone.
 
-## Highlights in v4.0.0
-- **Zero-API Out-of-the-Box:** Runs embedded Whisper AI directly from RAM + fast hedged translation with zero API keys, zero downloads, and zero runtime installs.
-- **Whisper AI Fixes:** Fixed `DisposeAsync` crash (`Cannot dispose while processing`), added sliding-window live partial previews (~1.1s while speaking), and eliminated random 3rd-language drift.
-- **Universal English Awareness:** Clean 17-language source picker (removed messy `EN+FR` / `EN/FR Fast` options). English words/slang are understood in every selected language; selecting **English** activates the dedicated Enhanced EN pipeline.
-- **Custom Names & Terms:** Comma-separated names/terms box injected into Deepgram Nova-3 `keyterm` (including live mid-stream `Configure`), Soniox context, Whisper/Groq/Gemini prompts, and MT casing protection.
-- **TingDong-Inspired Pitch-Black Carbon UI:**
-  - Dual modes: **Feed Mode** & **Cinema / Minimal Mode** (auto-hiding toolbar).
-  - Click speaker pill (`S1 · FR`) to rename inline (`Lucas · FR`).
-  - Click-to-copy row + right-click options + searchable History drawer.
-  - Quick Audio Source switcher (System / App / **Microphone**) in header.
-  - **Translation on Top** / **Original on Top** toggle, 3 theme presets (**Carbon**, **Cinema Glass**, **High Contrast**), and screen-edge snapping.
-  - Eliminated 20 FPS `DropShadowEffect` CPU burn + delta-gated visualizer updates.
-- **GitHub Releases Auto-Updater:** Checks `releases/latest` non-blockingly on startup and offers 1-click update with PE header & size validation.
-- **Optional Pro / Cloud Speed Boost:** Deepgram Nova-3, Soniox Realtime, Groq Whisper v3 Turbo, DeepL, and Gemini 3.5 Flash-Lite remain available under the collapsed optional section (keys stored with Windows DPAPI encryption).
+It works without any API keys or extra installers. Speech recognition runs locally on your CPU using Whisper (`ggml-base-q5_1`), which is bundled inside the executable.
+
+![Overlay screenshot](docs/overlay.png)
+
+## Download
+
+Grab `CanliCeviri.exe` from the [latest release](https://github.com/nocternuss/CanliCeviri/releases/latest) and run it directly on Windows 10 or 11 (x64).
+
+> **Why is the `.exe` ~112 MB?**
+> Everything is packed into one standalone file so it runs on a fresh PC with zero setup:
+> - `~57 MB` — quantized Whisper AI model (`ggml-base-q5_1.bin`)
+> - `~50 MB` — self-contained .NET 10 + WPF runtime
+> - `~5 MB` — `whisper.cpp` and VC++ runtime DLLs
+
+## What it does
+
+- Captures all system audio, a single app (Discord, Chrome, Roblox, etc. via Windows process loopback), an output device, or your microphone.
+- Translates across 17 source languages (Auto, English, French, Turkish, German, Spanish, Russian, Italian, Portuguese, Dutch, Swedish, Romanian, Hindi, Polish, Japanese, Korean, Arabic).
+- Handles mixed English words inside non-English speech automatically. Selecting **English** switches to a dedicated English-only pipeline.
+- Lets you add custom names or terms (friends' names, callouts, jargon) so speech recognition doesn't mangle them.
+- Two overlay layouts: **Feed** (rolling conversation with speaker labels) and **Cinema** (auto-hiding minimal captions).
+- Click any speaker tag (`S1 · FR`) to rename them for the session, click a line to copy it, or search the transcript drawer.
+- Supports **Translation on top** or **Original on top**, screen-edge snapping, and 3 visual themes (Carbon, Cinema Glass, High Contrast).
+- Checks GitHub Releases on startup and notifies you when a newer version is out.
+
+<p align="center">
+  <img src="docs/settings.png" alt="Settings window" width="440" />
+</p>
+
+## Hotkeys
+
+| Key | Action |
+| --- | --- |
+| `F8` | Show / hide overlay |
+| `F9` | Pause / resume |
+| `F10` | Toggle click-through lock |
+
+## Optional cloud engines
+
+Local Whisper works offline out of the box (and you can optionally download `ggml-small-q5_1` inside Settings for better French/multilingual accuracy).
+
+If you want lower streaming latency or speaker diarization, open **Pro / Cloud Speed Boost (Optional)** in Settings and add a key for any of:
+
+- Deepgram Nova-3 (streaming + diarization + live keyterms)
+- Soniox Realtime
+- Groq Whisper v3 Turbo + Llama
+- DeepL / Gemini
+
+API keys are stored locally encrypted with Windows DPAPI (`%APPDATA%\CanliCeviri\settings.json`) and never leave your machine except to the provider you configure.
+
+## Building from source
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows x64.
+
+```powershell
+# Run the test suite
+dotnet run --project Checks/Checks.csproj -c Release
+
+# Build a single-file executable (put ggml-base-q5_1.bin in work/ to embed it)
+dotnet publish work/CanliCeviri.csproj -c Release -r win-x64 --self-contained true -p:SelfContained=true -o publish
+```

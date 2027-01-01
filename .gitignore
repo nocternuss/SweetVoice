@@ -6,6 +6,7 @@ obj/
 *.exe
 *.zip
 *.png
+!docs/*.png
 *.tmp
 ggml-*.bin
 native_vcrt/

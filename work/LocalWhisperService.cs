@@ -96,8 +96,8 @@ internal static class LocalWhisperService
 	}
 
 	private static readonly Regex BracketNoiseRx = new(
-		@"(\[[^\]]*\]|\([^\)]*\)|\*[^\*]*\*|♪+|🎵+)",
-		RegexOptions.Compiled | RegexOptions.CultureInvariant);
+		@"(\[[^\]]*\]|\([^\)]*\)|\*(?:music|laughter|applause|cough|sigh|cheering|noise|silence|müzik|alkış|gülüşme)\*|♪+|🎵+)",
+		RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
 	private static readonly Regex MultiSpaceRx = new(@"\s{2,}", RegexOptions.Compiled);
 
@@ -481,7 +481,9 @@ internal static class LocalWhisperService
 		StringBuilder sb = new();
 		if (lockedIso == "fr") sb.Append(AllowEnglishMixing ? "Français naturel et quelques mots d'anglais." : "Français naturel parlé.");
 		else if (lockedIso == "en") sb.Append("Natural spoken English.");
-		else if (lockedIso == "tr") sb.Append(AllowEnglishMixing ? "Doğal konuşma Türkçesi ve ara sıra İngilizce terimler." : "Doğal konuşma Türkçesi.");
+		else if (lockedIso == "tr") sb.Append(AllowEnglishMixing
+			? "Günlük konuşma Türkçesi, argo ve küfürler sansürsüz (ne yapıyorsun, boş ver, siktir git, amına koyayım, hassiktir, kanka, valla, aynen) ve ara sıra İngilizce."
+			: "Günlük konuşma Türkçesi, argo ve küfürler sansürsüz (ne yapıyorsun, boş ver, siktir git, amına koyayım, hassiktir, lan, kanka, valla, aynen).");
 		else if (lockedIso.Length == 2 && AllowEnglishMixing) sb.Append("Natural speech with occasional English terms.");
 		if (!string.IsNullOrWhiteSpace(customNames))
 		{

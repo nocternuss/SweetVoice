@@ -158,6 +158,9 @@ partial class Checks {
     Check(LocalWhisperService.ContainsNonLatinScript("مرحبا كيف حالك"),"detects Arabic hallucination script");
     Check(!LocalWhisperService.ContainsNonLatinScript("C'est vraiment carré, on y va"),"allows clean French Latin text");
     Check(!new AppSettings().AllowEnglishMixing,"allow English mixing defaults off for strict language lock");
+    Check(SpeechPhrases.Lookup("Siktir git","tr","fr")=="Va te faire foutre." && SpeechPhrases.Lookup("Siktir git","tr","en")=="Fuck off.","Turkish profanity instant TR->FR/EN");
+    Check(SpeechPhrases.Lookup("Boş yapma","tr","fr")=="Arrête de dire de la merde.","Turkish slang instant TR->FR");
+    Check(SlangNaturalizer.PreProcess("napıyosun amk boş yapma","tr").Contains("ne yapıyorsun") && SlangNaturalizer.PreProcess("napıyosun amk boş yapma","tr").Contains("sikeyim"),"Turkish slang & profanity pre-process");
 
     // Speaker overlap / interruption test: Speaker 1 jumps in mid-draft over Speaker 0 at lower confidence!
     var ovRows=new List<(int id,int spk,string lang,string text,bool final)>();

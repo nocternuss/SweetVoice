@@ -27,6 +27,10 @@ public static class SlangNaturalizer
 		@"\b(gonna|wanna|gotta|kinda|sorta|outta|lemme|gimme|dunno|ain't|y'all|ya'll|imma|finna|tryna|boutta|coulda|shoulda|woulda|innit|bruv|blud|wagwan|mandem|peng|wasteman|vexed|knackered|chuffed|gutted|gobsmacked|skint|deadass|no\s+cap|capping|bussin|lowkey|highkey|ngl|tbh|idk|smh|arvo|brekkie|strewth|dinnae|cannae|craic|reckon|what's\s+up|wassup)\b",
 		Opt);
 
+	private static readonly Regex TurkishMarkerRx = new Regex(
+		@"\b(amk|aq|mk|oç|siktir|sikerim|sikeyim|hassiktir|amına|orospu|piç|göt|yarrak|bok|lan|moruk|kanka|kanki|aga|olm|napıyon|napıyosun|geliyom|gidiyom|bilmiyom|istiyom|boş\s+yapma|ne\s+alaka|kafayı\s+y|eyvallah|eyw|valla|vallahi|harbi|harbiden|aynen|oha|çüş|yuh|bişi|bi\s+şey)\b",
+		Opt);
+
 	// Clean premature ASR interjection periods across EN/FR/DE/ES/IT/TR/RU so MT translates the whole sentence grammatically
 	private static readonly (Regex Rx, string Rep)[] PunctuationFixRules = new (Regex, string)[]
 	{
@@ -300,6 +304,44 @@ public static class SlangNaturalizer
 		(new Regex(@"\b(long\s+story\s+short)\b", Opt), "to summarize")
 	};
 
+	// ═══════════════════════════════════════════════════════════════════════════
+	// TURKISH: Spoken Contractions, Street Slang & Uncensored Profanity
+	// (Ensures Google MT / DeepL translate Turkish curses & slang faithfully!)
+	// ═══════════════════════════════════════════════════════════════════════════
+	private static readonly (Regex Rx, string Rep)[] TurkishPreRules = new (Regex, string)[]
+	{
+		// Spoken verb contractions
+		(new Regex(@"\b(napıyosun|napıyorsun|napıyon|ne\s+yapıyon)\b", Opt), "ne yapıyorsun"),
+		(new Regex(@"\b(geliyom)\b", Opt), "geliyorum"),
+		(new Regex(@"\b(gidiyom)\b", Opt), "gidiyorum"),
+		(new Regex(@"\b(bilmiyom)\b", Opt), "bilmiyorum"),
+		(new Regex(@"\b(istiyom)\b", Opt), "istiyorum"),
+		(new Regex(@"\b(yapıyom)\b", Opt), "yapıyorum"),
+		(new Regex(@"\b(diyom)\b", Opt), "diyorum"),
+		(new Regex(@"\b(görüyom)\b", Opt), "görüyorum"),
+		(new Regex(@"\b(bişi|bi\s+şey)\b", Opt), "bir şey"),
+		(new Regex(@"\b(bi\s+dakika|bi\s+sn)\b", Opt), "bir dakika"),
+		(new Regex(@"\b(di\s+mi|dimi)\b", Opt), "değil mi"),
+		// Profanity & slang normalized so MT NEVER echoes abbreviations or censors meaning
+		(new Regex(@"\b(oç)\b", Opt), "orospu çocuğu"),
+		(new Regex(@"\b(amına\s+koyayım|amına\s+koyim|amına\s+koyum|amina\s+koyayim|amina\s+koyim|amk|aq|mk)\b", Opt), "sikeyim"),
+		(new Regex(@"\b(amına\s+koduğumun|siktiğimin)\b", Opt), "lanet olası"),
+		(new Regex(@"\b(amına\s+koduğum)\b", Opt), "orospu çocuğu"),
+		(new Regex(@"\b(hassiktir|ha\s+siktir)\b", Opt), "siktir"),
+		(new Regex(@"\b(boş\s+yapma)\b", Opt), "saçmalama"),
+		(new Regex(@"\b(boş\s+yapıyor)\b", Opt), "saçmalıyor"),
+		(new Regex(@"\b(ne\s+alaka)\b", Opt), "bunun ne ilgisi var"),
+		(new Regex(@"\b(kafayı\s+yemiş)\b", Opt), "delirmiş"),
+		(new Regex(@"\b(kafayı\s+yedin)\b", Opt), "delirdin"),
+		(new Regex(@"\b(kafayı\s+yedim)\b", Opt), "delirdim"),
+		(new Regex(@"\b(eyvallah|eyw)\b", Opt), "sağ ol"),
+		(new Regex(@"\b(valla|vallahi)\b", Opt), "yemin ederim"),
+		(new Regex(@"\b(harbi|harbiden)\b", Opt), "gerçekten"),
+		(new Regex(@"\b(aynen)\b", Opt), "kesinlikle"),
+		(new Regex(@"\b(moruk|kanka|kanki|aga|olm)\b", Opt), "dostum"),
+		(new Regex(@"\b(çüş|oha|yuh)\b", Opt), "inanılmaz")
+	};
+
 	// Natural everyday spoken Turkish cleanup (fixes robotic MT literalisms without inventing gaming jargon)
 	private static readonly (Regex Rx, string Rep)[] PostTurkishRules = new (Regex, string)[]
 	{
@@ -311,6 +353,7 @@ public static class SlangNaturalizer
 		(new Regex(@"^Koşmak([.,!?\s]|$)", Opt), "Koş$1"),
 		(new Regex(@"^Durmak([.,!?\s]|$)", Opt), "Dur$1"),
 		(new Regex(@"\bkelimenin tam anlamıyla\b", Opt), "resmen"),
+		(new Regex(@"\bsadece şaka yapıyorum\b", Opt), "şaka yapıyorum"),
 		(new Regex(@"\s+([?!:;,.])", Opt), "$1"),
 		(new Regex(@"\s{2,}", Opt), " ")
 	};
@@ -360,6 +403,15 @@ public static class SlangNaturalizer
 		"pulling my leg", "arm and a leg", "long story"
 	}, StringComparison.OrdinalIgnoreCase);
 
+	private static readonly SearchValues<string> TurkishGate = SearchValues.Create(new[]
+	{
+		"napıyo", "geliyom", "gidiyom", "bilmiyom", "istiyom", "yapıyom", "diyom", "görüyom",
+		"bişi", "bi şey", "bi dakika", "bi sn", "di mi", "dimi", "oç", "amk", "aq", "mk",
+		"amına", "amina", "sikti", "hassiktir", "ha siktir", "boş yap", "ne alaka", "kafayı y",
+		"eyvallah", "eyw", "valla", "harbi", "aynen", "moruk", "kanka", "kanki", "aga", "olm",
+		"çüş", "oha", "yuh"
+	}, StringComparison.OrdinalIgnoreCase);
+
 	public static string PreProcess(string text, string langHint = "auto", bool applyColloquialSlang = true)
 	{
 		if (string.IsNullOrWhiteSpace(text)) return text;
@@ -390,10 +442,12 @@ public static class SlangNaturalizer
 
 		bool frHit = result.AsSpan().ContainsAny(FrenchGate);
 		bool enHit = result.AsSpan().ContainsAny(EnglishGate);
+		bool trHit = result.AsSpan().ContainsAny(TurkishGate);
 
 		bool applyFrench = frHit && (normalizedLang == "fr" || (normalizedLang == "auto" && FrenchMarkerRx.IsMatch(result)));
 		// Universal English awareness: even when user picks FR/DE/TR/etc., normalize mixed English slang/contractions!
 		bool applyEnglish = enHit && (normalizedLang == "en" || EnglishMarkerRx.IsMatch(result));
+		bool applyTurkish = trHit && (normalizedLang == "tr" || (normalizedLang == "auto" && TurkishMarkerRx.IsMatch(result)));
 
 		if (applyFrench)
 		{
@@ -405,6 +459,13 @@ public static class SlangNaturalizer
 		if (applyEnglish)
 		{
 			foreach ((Regex rx, string rep) in EnglishPreRules)
+			{
+				result = rx.Replace(result, rep);
+			}
+		}
+		if (applyTurkish)
+		{
+			foreach ((Regex rx, string rep) in TurkishPreRules)
 			{
 				result = rx.Replace(result, rep);
 			}

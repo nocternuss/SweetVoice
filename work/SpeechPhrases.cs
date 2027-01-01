@@ -221,5 +221,29 @@ Bilmem/Hiç bilmiyorum|Beats me/Dunno|Chais pas/J'sais pas/Jsp
 Teşekkürler dostum|Cheers mate/Thanks mate|Cimer frérot/Merci mon pote
 Çok yorgunum/Bittim|I'm knackered/I'm exhausted|Je suis claqué/Je suis mort de fatigue
 Çok açım|I'm starving|J'ai la dalle/Je meurs de faim
+Siktir git/Siktirip git|Fuck off/Get the fuck out|Va te faire foutre/Casse-toi|Verpiss dich|Vete a la mierda|Пошёл нахуй
+Siktir/Siktir lan|Fuck/Fuck off|Putain/Va te faire foutre|Scheiße|Mierda|Блядь
+Siktir et|Fuck it/Forget it|On s'en fout/Laisse tomber|Scheiß drauf|A la mierda|Да похуй
+Hassiktir/Ha siktir|Oh fuck/Oh shit|Oh putain/Merde|Ach scheiße|Joder|Блядь
+Amına koyayım/Amına koyim/Amına koyum/AMK/AQ/MK|Fuck/For fuck's sake|Putain/Putain de merde|Verdammt noch mal|Joder|Блядь
+Sikerim/Sikeyim/Sikerim böyle işi|Fuck this/Fuck it|J'emmerde ça/Putain de merde|Scheiß drauf|Que le jodan|Пошло оно нахуй
+Ananı sikeyim/Ananı sikerim|Fuck you/Motherfucker|Nique ta mère/Va te faire foutre|Fick dich|Me cago en tu madre|Твою мать
+Götünü sikeyim|Fuck you|Va te faire enculer|Fick dich|Que te den por culo|Пошёл нахуй
+Orospu çocuğu/OÇ/Oruspu çocuğu|Motherfucker/Son of a bitch|Fils de pute|Hurensohn|Hijo de puta|Сукин сын
+Piç/Piç kurusu|Bastard/Asshole|Bâtard/Enfoiré|Bastard|Cabrón|Ублюдок
+Göt/Götveren|Asshole|Connard/Trou du cul|Arschloch|Gilipollas|Мудак
+Yarrak/Yarrağım|Dick/Bullshit|Bite/Conneries|Schwanz|Polla|Хуй
+Bok/Bok gibi|Shit/Like shit|Merde/C'est de la merde|Scheiße|Mierda|Говно
+Sus lan/Kes sesini/Kapa çeneni lan|Shut the fuck up|Ferme ta gueule/Ta gueule|Halt die Fresse|Cállate la boca|Заткнись нахуй
+Boş yapma/Boş yapma lan|Stop talking shit/Stop talking nonsense|Arrête de dire de la merde/Arrête de raconter n'importe quoi|Laber keinen Scheiß|No digas tonterías|Не неси чушь
+Ne alaka?/Ne alaka lan?|What the hell does that have to do with it?|Quel rapport ?/N'importe quoi ?|Was hat das damit zu tun?|¿Qué tiene que ver?|При чём тут это?
+Mal mısın?/Salak mısın?/Aptal mısın?|Are you fucking stupid?/Are you dumb?|T'es con ou quoi ?/T'es débile ?|Bist du blöd?|¿Eres idiota?|Ты тупой?
+Gerizekalı/Salak/Mal|Idiot/Dumbass|Connard/Débile|Idiot|Idiota|Идиот
+Kafayı yemiş/Kafayı yedin|He's lost his mind/Are you crazy?|Il est taré/T'es complètement fou|Der spinnt komplett|Está loco|Совсем поехал
+Bana ne/Bana ne lan|I don't give a fuck/Who cares?|Je m'en bats les couilles/Je m'en fous|Ist mir scheißegal|Me da igual|Мне похуй
+Sana ne/Sana ne lan|None of your fucking business|C'est pas tes oignons/De quoi tu te mêles ?|Geht dich nichts an|No es asunto tuyo|Не твоё дело
+Eyvallah/Eyw|Thanks bro/Appreciate it|Merci frérot/Cimer|Danke Bruder|Gracias tío|Спасибо брат
+Aynen/Aynen öyle|Exactly/For real|Exactement/Carrément|Genau|Exacto|Точно
+Oha/Çüş/Yuh|What the fuck/No way|C'est quoi ce délire/Oh la vache|Was zur Hölle|Qué locura|Офигеть
 """;
 }

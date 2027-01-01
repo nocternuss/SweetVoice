@@ -25,9 +25,9 @@
     <MetricsSupport Condition="'$(Configuration)' == 'Release'">false</MetricsSupport>
     <HttpActivityPropagationSupport Condition="'$(Configuration)' == 'Release'">false</HttpActivityPropagationSupport>
     <MetadataUpdaterSupport Condition="'$(Configuration)' == 'Release'">false</MetadataUpdaterSupport>
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
     <Product>SweetVoice</Product>
     <AssemblyTitle>SweetVoice</AssemblyTitle>
     <Description>Real-time voice translation overlay with embedded Whisper AI and universal English awareness</Description>
@@ -37,7 +37,11 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Probe.pcm" LogicalName="CanliCeviri.Probe.pcm" />
-    <EmbeddedResource Include="ggml-base-q5_1.bin" LogicalName="CanliCeviri.ggml-base-q5_1.bin" Condition="Exists('ggml-base-q5_1.bin') and '$(SelfContained)' == 'true'" />
+    <EmbeddedResource Include="ggml-base-q5_1.bin" LogicalName="CanliCeviri.ggml-base-q5_1.bin" Condition="Exists('ggml-base-q5_1.bin') and '$(SelfContained)' == 'true' and '$(PublishSingleFile)' != 'false'" />
+    <None Include="ggml-base-q5_1.bin" Condition="Exists('ggml-base-q5_1.bin') and '$(SelfContained)' == 'true' and '$(PublishSingleFile)' == 'false'">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>models\ggml-base-q5_1.bin</TargetPath>
+    </None>
     <None Include="native_vcrt\*.dll" Condition="Exists('native_vcrt')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>runtimes\win-x64\%(Filename)%(Extension)</TargetPath>

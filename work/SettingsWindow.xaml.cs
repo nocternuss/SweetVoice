@@ -246,9 +246,9 @@ public partial class SettingsWindow : Window
 
 	private void ApplyLocalization()
 	{
-		Title = Loc.Get("win_settings_title") + " 1.1";
+		Title = Loc.Get("win_settings_title") + " v1";
 		TxtHeaderTitle.Text = Loc.Get("header_title");
-		TxtHeaderSub.Text = Loc.Current == "tr" ? "v1.1 · Yerel AI" : Loc.Current == "fr" ? "v1.1 · IA locale" : "v1.1 · Local AI";
+		TxtHeaderSub.Text = Loc.Current == "tr" ? "v1 · Yerel AI" : Loc.Current == "fr" ? "v1 · IA locale" : "v1 · Local AI";
 		TxtNavAudio.Text = Loc.Get("nav_audio");
 		TxtNavAppearance.Text = Loc.Get("nav_appearance");
 		TxtNavEngines.Text = Loc.Get("nav_engines");

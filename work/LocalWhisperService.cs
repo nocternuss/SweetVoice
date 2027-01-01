@@ -65,10 +65,12 @@ internal static class LocalWhisperService
 
 	internal static string ModelDir => Path.Combine(AppSettings.SettingsDir, "models");
 	internal static string ModelPath => Path.Combine(ModelDir, ModelFileName);
+	internal static string BundledModelPath => Path.Combine(AppContext.BaseDirectory, "models", ModelFileName);
 	internal static string SmallModelPath => Path.Combine(ModelDir, SmallModelFileName);
 	internal static bool HasEmbeddedModel => typeof(LocalWhisperService).Assembly.GetManifestResourceInfo(EmbeddedResourceName) != null;
+	internal static bool HasBundledModel => File.Exists(BundledModelPath) && new FileInfo(BundledModelPath).Length >= MinValidModelBytes;
 	internal static bool IsSmallModelDownloaded => File.Exists(SmallModelPath) && new FileInfo(SmallModelPath).Length >= MinValidSmallModelBytes;
-	internal static bool IsModelCached => HasEmbeddedModel || IsSmallModelDownloaded || (File.Exists(ModelPath) && new FileInfo(ModelPath).Length >= MinValidModelBytes);
+	internal static bool IsModelCached => HasEmbeddedModel || HasBundledModel || IsSmallModelDownloaded || (File.Exists(ModelPath) && new FileInfo(ModelPath).Length >= MinValidModelBytes);
 
 	internal static async Task<bool> DownloadSmallModelAsync(Action<int, string>? onProgress, CancellationToken ct)
 	{
@@ -143,6 +145,17 @@ internal static class LocalWhisperService
 				_factory = await Task.Run(() => WhisperFactory.FromBuffer(smallBytes), ct).ConfigureAwait(false);
 				_loadedIsSmall = true;
 				onStatus?.Invoke(Loc.Get("whisper_ready") + " (Small)");
+				return true;
+			}
+
+			// Portable folder path (non-SFX zip build): load bundled model next to SweetVoice.exe via FromBuffer!
+			if (HasBundledModel)
+			{
+				onStatus?.Invoke(Loc.Get("whisper_loading"));
+				byte[] modelBytes = await File.ReadAllBytesAsync(BundledModelPath, ct).ConfigureAwait(false);
+				_factory = await Task.Run(() => WhisperFactory.FromBuffer(modelBytes), ct).ConfigureAwait(false);
+				_loadedIsSmall = false;
+				onStatus?.Invoke(Loc.Get("whisper_ready"));
 				return true;
 			}
 

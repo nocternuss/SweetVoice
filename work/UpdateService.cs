@@ -23,7 +23,7 @@ internal static class UpdateService
 	private const string FallbackReleaseUrl = "https://github.com/nocternuss/SweetVoice/releases/latest";
 
 	internal static Version CurrentVersion =>
-		Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 1, 0, 0);
+		Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0, 0);
 
 	internal static string CurrentVersionShort
 	{
@@ -42,7 +42,8 @@ internal static class UpdateService
 		int dash = cleaned.IndexOfAny(new[] { '-', '+' });
 		if (dash > 0) cleaned = cleaned[..dash];
 		string[] parts = cleaned.Split('.');
-		if (parts.Length == 2) cleaned += ".0";
+		if (parts.Length == 1) cleaned += ".0.0";
+		else if (parts.Length == 2) cleaned += ".0";
 		return Version.TryParse(cleaned, out Version? parsed) && parsed != null && (version = parsed) != null;
 	}
 
@@ -78,14 +79,15 @@ internal static class UpdateService
 				string name = a.TryGetProperty("name", out JsonElement nEl) && nEl.ValueKind == JsonValueKind.String
 					? (nEl.GetString() ?? "")
 					: "";
-				if (name.Equals("SweetVoice.exe", StringComparison.OrdinalIgnoreCase) ||
+				if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+				    name.Equals("SweetVoice.exe", StringComparison.OrdinalIgnoreCase) ||
 				    name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
 				{
 					if (a.TryGetProperty("browser_download_url", out JsonElement dlEl) && dlEl.ValueKind == JsonValueKind.String)
 					{
 						assetUrl = dlEl.GetString();
 						assetSize = a.TryGetProperty("size", out JsonElement sEl) && sEl.TryGetInt64(out long sz) ? sz : 0;
-						if (name.Equals("SweetVoice.exe", StringComparison.OrdinalIgnoreCase)) break;
+						if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) break;
 					}
 				}
 			}

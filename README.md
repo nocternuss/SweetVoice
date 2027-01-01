@@ -1,4 +1,4 @@
-﻿# SweetVoice
+# SweetVoice
 
 A floating Windows subtitle overlay that translates live audio from games, Discord, browsers, meetings, or your microphone — without joining calls as a bot and without needing any API keys.
 
@@ -8,12 +8,12 @@ Speech recognition runs locally on your CPU using Whisper (`ggml-base-q5_1`), bu
 
 ## Download
 
-Download **`SweetVoice-v1.1-win-x64.zip`** from the [latest release](https://github.com/nocternuss/SweetVoice/releases/latest), unzip it, and run `SweetVoice.exe` on Windows 10 or 11 (x64).
+Download **`SweetVoice-v1-win-x64.zip`** from the [latest release](https://github.com/nocternuss/SweetVoice/releases/latest), unzip it, and run `SweetVoice.exe` on Windows 10 or 11 (x64).
 
 > **Windows SmartScreen note:** SweetVoice is an open-source build without a paid code-signing certificate, so Windows Defender SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**, verify the hash against `SHA256.txt` on the release page, or build it yourself from source below.
 
 > **Why is the archive ~104 MB (`SweetVoice.exe` ~112 MB)?**
-> Everything is packed into one portable file so it runs on a fresh PC with zero setup:
+> Everything runs out of one unzipped folder on a fresh PC with zero setup and no self-extracting SFX packer:
 > - `~57 MB` — quantized Whisper AI model (`ggml-base-q5_1.bin`)
 > - `~50 MB` — self-contained .NET 10 + WPF runtime
 > - `~5 MB` — `whisper.cpp` and VC++ runtime DLLs
@@ -61,5 +61,5 @@ Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows x64
 dotnet run --project Checks/Checks.csproj -c Release
 
 # Build a single-file executable (place ggml-base-q5_1.bin in work/ to embed it)
-dotnet publish work/CanliCeviri.csproj -c Release -r win-x64 --self-contained true -p:SelfContained=true -o publish
+dotnet publish work/CanliCeviri.csproj -c Release -r win-x64 --self-contained true -p:SelfContained=true -p:PublishSingleFile=false -o publish
 ```

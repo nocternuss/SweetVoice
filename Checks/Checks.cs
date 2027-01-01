@@ -97,8 +97,9 @@ partial class Checks {
     Check(TranslationEngine.ListenOptions("en",16000,includeKeyterms:true).Contains("keyterm=innit"),"dg en keyterms");
     Check(SlangNaturalizer.PreProcess("C'est chelou, lowkey innit.","fr").Contains("bizarre") && SlangNaturalizer.PreProcess("C'est chelou, lowkey innit.","fr").Contains("honestly"),"universal EN slang inside FR");
     Check(SlangNaturalizer.RestoreCustomNames("Ask lucas today.","Bugün lucas'a sor.",new[]{"Lucas"}).Contains("Lucas"),"custom name restore");
-    var fakeRel=UpdateService.ParseReleaseJson("{\"tag_name\":\"v4.1.2\",\"html_url\":\"https://github.com/nocternuss/SweetVoice/releases/tag/v4.1.2\",\"assets\":[{\"name\":\"SweetVoice.exe\",\"browser_download_url\":\"https://github.com/nocternuss/SweetVoice/releases/download/v4.1.2/SweetVoice.exe\",\"size\":120000000}]}",new Version(1,1,0));
-    Check(fakeRel!=null && UpdateService.IsNewerVersion(fakeRel.LatestVersion,new Version(1,1,0)) && fakeRel.AssetUrl!.EndsWith("SweetVoice.exe"),"update service parse");
+    var fakeRel=UpdateService.ParseReleaseJson("{\"tag_name\":\"v4.1.2\",\"html_url\":\"https://github.com/nocternuss/SweetVoice/releases/tag/v4.1.2\",\"assets\":[{\"name\":\"SweetVoice-v4.1.2-win-x64.zip\",\"browser_download_url\":\"https://github.com/nocternuss/SweetVoice/releases/download/v4.1.2/SweetVoice-v4.1.2-win-x64.zip\",\"size\":110000000}]}",new Version(1,0,0));
+    Check(fakeRel!=null && UpdateService.IsNewerVersion(fakeRel.LatestVersion,new Version(1,0,0)) && fakeRel.AssetUrl!.EndsWith(".zip"),"update service parse");
+    Check(UpdateService.TryParseTagVersion("v1", out var v1Parsed) && v1Parsed==new Version(1,0,0) && !UpdateService.IsNewerVersion(v1Parsed,new Version(1,0,0)),"update service v1 tag");
     Check(!UpdateService.IsNewerVersion(new Version(4,0,0),new Version(4,0,0)),"update service same version");
     Check(new AppSettings().ResolveEffectiveEngine()=="FreeBuiltIn","zero-api default Whisper");
     // v5.0 VocabService + SummaryService + Dual-Channel You speaker tests
@@ -304,7 +305,7 @@ partial class Checks {
     foreach(var lang in new[]{"en","tr","fr"}){
       cfg.UiLanguage=lang; Loc.Current=lang;
       var settings=new SettingsWindow(cfg,true);
-      Check(settings.Title.Contains("1.1") && settings.BtnProbe.Content.ToString().Length>0,"visible version "+lang);
+      Check(settings.Title.Contains("v1") && settings.BtnProbe.Content.ToString().Length>0,"visible version "+lang);
       Render(settings,"Settings-"+lang,settings.Width,settings.Height);
       settings.SelectTab(2);
       settings.ApiDrawer.Visibility=Visibility.Visible;

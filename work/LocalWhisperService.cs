@@ -78,7 +78,7 @@ internal static class LocalWhisperService
 		{
 			onProgress?.Invoke(0, $"{Loc.Get("lbl_small_downloading")} 0%");
 			using HttpClient dlHttp = new(TranslatorService.CreateFastIpv4Handler()) { Timeout = TimeSpan.FromMinutes(10) };
-			dlHttp.DefaultRequestHeaders.UserAgent.ParseAdd($"CanliCeviri/{UpdateService.CurrentVersionShort}");
+			dlHttp.DefaultRequestHeaders.UserAgent.ParseAdd($"SweetVoice/{UpdateService.CurrentVersionShort}");
 			using HttpResponseMessage resp = await dlHttp.GetAsync(SmallModelUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
 			resp.EnsureSuccessStatusCode();
 			long total = resp.Content.Headers.ContentLength ?? 190_000_000L;
@@ -175,7 +175,7 @@ internal static class LocalWhisperService
 				{
 					Timeout = TimeSpan.FromMinutes(6)
 				};
-				dlHttp.DefaultRequestHeaders.UserAgent.ParseAdd($"CanliCeviri/{UpdateService.CurrentVersionShort}");
+				dlHttp.DefaultRequestHeaders.UserAgent.ParseAdd($"SweetVoice/{UpdateService.CurrentVersionShort}");
 
 				string tmpPath = ModelPath + ".downloading";
 				try

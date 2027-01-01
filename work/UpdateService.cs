@@ -21,8 +21,8 @@ internal sealed record UpdateInfo(
 
 internal static class UpdateService
 {
-	private const string LatestReleaseApi = "https://api.github.com/repos/nocternuss/CanliCeviri/releases/latest";
-	private const string FallbackReleaseUrl = "https://github.com/nocternuss/CanliCeviri/releases/latest";
+	private const string LatestReleaseApi = "https://api.github.com/repos/nocternuss/SweetVoice/releases/latest";
+	private const string FallbackReleaseUrl = "https://github.com/nocternuss/SweetVoice/releases/latest";
 	private const long MinValidExeBytes = 10L * 1024L * 1024L;
 
 	internal static Version CurrentVersion =>
@@ -81,14 +81,14 @@ internal static class UpdateService
 				string name = a.TryGetProperty("name", out JsonElement nEl) && nEl.ValueKind == JsonValueKind.String
 					? (nEl.GetString() ?? "")
 					: "";
-				if (name.Equals("CanliCeviri.exe", StringComparison.OrdinalIgnoreCase) ||
+				if (name.Equals("SweetVoice.exe", StringComparison.OrdinalIgnoreCase) ||
 				    name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
 				{
 					if (a.TryGetProperty("browser_download_url", out JsonElement dlEl) && dlEl.ValueKind == JsonValueKind.String)
 					{
 						assetUrl = dlEl.GetString();
 						assetSize = a.TryGetProperty("size", out JsonElement sEl) && sEl.TryGetInt64(out long sz) ? sz : 0;
-						if (name.Equals("CanliCeviri.exe", StringComparison.OrdinalIgnoreCase)) break;
+						if (name.Equals("SweetVoice.exe", StringComparison.OrdinalIgnoreCase)) break;
 					}
 				}
 			}
@@ -106,7 +106,7 @@ internal static class UpdateService
 				? new HttpClient(handler, disposeHandler: false)
 				: new HttpClient(TranslatorService.CreateFastIpv4Handler());
 			http.Timeout = TimeSpan.FromSeconds(4);
-			http.DefaultRequestHeaders.UserAgent.ParseAdd($"CanliCeviri/{CurrentVersionShort}");
+			http.DefaultRequestHeaders.UserAgent.ParseAdd($"SweetVoice/{CurrentVersionShort}");
 			http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 			using HttpResponseMessage resp = await http.GetAsync(LatestReleaseApi, timeout.Token).ConfigureAwait(false);
 			if (!resp.IsSuccessStatusCode) return null;
@@ -127,7 +127,7 @@ internal static class UpdateService
 		try
 		{
 			string target = string.IsNullOrWhiteSpace(url) ? FallbackReleaseUrl : url;
-			if (!target.StartsWith("https://github.com/nocternuss/CanliCeviri", StringComparison.OrdinalIgnoreCase))
+			if (!target.StartsWith("https://github.com/nocternuss/SweetVoice", StringComparison.OrdinalIgnoreCase))
 				target = FallbackReleaseUrl;
 			Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
 		}
@@ -154,12 +154,12 @@ internal static class UpdateService
 			return false;
 		}
 
-		string tempExe = Path.Combine(Path.GetTempPath(), $"CanliCeviri_{info.TagName.TrimStart('v', 'V')}.exe.tmp");
-		string cmdPath = Path.Combine(Path.GetTempPath(), "CanliCeviri_apply_update.cmd");
+		string tempExe = Path.Combine(Path.GetTempPath(), $"SweetVoice_{info.TagName.TrimStart('v', 'V')}.exe.tmp");
+		string cmdPath = Path.Combine(Path.GetTempPath(), "SweetVoice_apply_update.cmd");
 		try
 		{
 			using HttpClient http = new(TranslatorService.CreateFastIpv4Handler()) { Timeout = TimeSpan.FromMinutes(5) };
-			http.DefaultRequestHeaders.UserAgent.ParseAdd($"CanliCeviri/{CurrentVersionShort}");
+			http.DefaultRequestHeaders.UserAgent.ParseAdd($"SweetVoice/{CurrentVersionShort}");
 			using HttpResponseMessage resp = await http.GetAsync(info.AssetUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
 			resp.EnsureSuccessStatusCode();
 			long total = resp.Content.Headers.ContentLength ?? info.AssetSize;

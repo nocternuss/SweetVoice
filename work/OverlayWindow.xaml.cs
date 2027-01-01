@@ -1545,7 +1545,7 @@ public partial class OverlayWindow : Window
 			Microsoft.Win32.SaveFileDialog sfd = new Microsoft.Win32.SaveFileDialog
 			{
 				Filter = Loc.Get("save_txt_filter"),
-				FileName = $"CanliCeviri_{DateTime.Now:yyyyMMdd_HHmm}.txt"
+				FileName = $"SweetVoice_{DateTime.Now:yyyyMMdd_HHmm}.txt"
 			};
 			if (sfd.ShowDialog() == true)
 			{

@@ -62,8 +62,8 @@ public static class Loc
 		["retrying"] = ("Reconnecting", "Yeniden bağlanıyor", "Reconnexion"),
 		["no_speech"] = ("Install the Windows speech pack for this language", "Bu dil için Windows konuşma paketini yükleyin", "Installez le module vocal Windows pour cette langue"),
 		["no_response"] = ("No response", "Yanıt yok", "Aucune réponse"),
-		["win_settings_title"] = ("Live Subtitles", "Canlı Çeviri", "Sous-titres en direct"),
-		["header_title"] = ("Live Subtitles", "Canlı Çeviri", "Sous-titres"),
+		["win_settings_title"] = ("SweetVoice", "SweetVoice", "SweetVoice"),
+		["header_title"] = ("SweetVoice", "SweetVoice", "SweetVoice"),
 		["header_sub"] = ("Real-Time Voice Translation", "Gerçek Zamanlı Ses Çevirisi", "Traduction vocale en direct"),
 		["tip_close"] = ("Close", "Kapat", "Fermer"),
 		["tip_swap"] = ("Swap languages", "Dilleri değiştir", "Inverser les langues"),
@@ -169,7 +169,7 @@ public static class Loc
 		["test_err"] = ("ERR", "HATA", "ERR"),
 
 		// Overlay
-		["win_overlay_title"] = ("Live Subtitles", "Canlı Çeviri", "Sous-titres en direct"),
+		["win_overlay_title"] = ("SweetVoice", "SweetVoice", "SweetVoice"),
 		["listening_placeholder"] = ("Listening for speech…", "Konuşma dinleniyor…", "En attente de parole…"),
 		["status_paused"] = ("Paused · Press F9 to resume", "Duraklatıldı · Devam için F9", "En pause · F9 pour reprendre"),
 		["status_paused_short"] = ("Paused", "Duraklatıldı", "En pause"),
@@ -217,7 +217,7 @@ public static class Loc
 		["quick_open_settings"] = ("Settings…", "Ayarlar…", "Paramètres…"),
 
 		// Tray menu
-		["tray_tooltip"] = ("Live Subtitles (F8 Hide · F9 Pause · F10 Lock)", "Canlı Çeviri (F8 Gizle · F9 Duraklat · F10 Kilit)", "Sous-titres (F8 · F9 · F10)"),
+		["tray_tooltip"] = ("SweetVoice (F8 Hide · F9 Pause · F10 Lock)", "SweetVoice (F8 Gizle · F9 Duraklat · F10 Kilit)", "SweetVoice (F8 · F9 · F10)"),
 		["tray_show"] = ("Show / Hide Overlay (F8)", "Altyazıyı Göster / Gizle (F8)", "Afficher / Masquer (F8)"),
 		["tray_lock"] = ("Toggle Click-Through (F10)", "Tıklama Kilidi (F10)", "Verrouillage clics (F10)"),
 		["tray_pause"] = ("Pause / Resume (F9)", "Duraklat / Devam Et (F9)", "Pause / Reprendre (F9)"),

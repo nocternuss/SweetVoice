@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <AssemblyName>CanliCeviri</AssemblyName>
+    <AssemblyName>SweetVoice</AssemblyName>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <TargetFramework>net10.0-windows7.0</TargetFramework>
@@ -28,11 +28,11 @@
     <Version>1.1.0</Version>
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.1.0.0</FileVersion>
-    <Product>CanliCeviri Live Subtitles</Product>
-    <AssemblyTitle>CanliCeviri Live Subtitles</AssemblyTitle>
+    <Product>SweetVoice</Product>
+    <AssemblyTitle>SweetVoice</AssemblyTitle>
     <Description>Real-time voice translation overlay with embedded Whisper AI and universal English awareness</Description>
-    <Company>CanliCeviri</Company>
-    <Copyright>Copyright (c) 2026 CanliCeviri</Copyright>
+    <Company>SweetVoice</Company>
+    <Copyright>Copyright (c) 2026 SweetVoice</Copyright>
     <NeutralLanguage>en-US</NeutralLanguage>
   </PropertyGroup>
   <ItemGroup>

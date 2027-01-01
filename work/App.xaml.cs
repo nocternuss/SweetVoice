@@ -11,8 +11,8 @@ namespace CanliCeviri;
 
 public partial class App : Application
 {
-	private const string MutexName = "CanliCeviri_SingleInstance_v10";
-	private const string WakeEventName = "CanliCeviri_WakeSignal_v10";
+	private const string MutexName = "SweetVoice_SingleInstance_v1";
+	private const string WakeEventName = "SweetVoice_WakeSignal_v1";
 
 	private static Mutex? _singleInstance;
 	private EventWaitHandle? _wakeEvent;
@@ -84,8 +84,8 @@ public partial class App : Application
 		{
 			LogError("OnStartup", ex);
 			System.Windows.MessageBox.Show(
-				"CanliCeviri failed to start:\n\n" + ex.GetType().Name,
-				"Live Subtitles — Error",
+				"SweetVoice failed to start:\n\n" + ex.GetType().Name,
+				"SweetVoice — Error",
 				MessageBoxButton.OK,
 				MessageBoxImage.Error);
 			Shutdown();

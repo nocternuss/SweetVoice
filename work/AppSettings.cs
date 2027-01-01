@@ -49,7 +49,8 @@ public sealed class AppSettings
 	public double BarW { get; set; } = 820.0;
 	public double BarH { get; set; } = 224.0;
 
-	public static string SettingsDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CanliCeviri");
+	public static string SettingsDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SweetVoice");
+	public static string LegacySettingsDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CanliCeviri");
 	public static string SettingsPath => Path.Combine(SettingsDir, "settings.json");
 
 	/// <summary>
@@ -108,6 +109,12 @@ public sealed class AppSettings
 	{
 		try
 		{
+			string legacyPath = Path.Combine(LegacySettingsDir, "settings.json");
+			if (!File.Exists(SettingsPath) && File.Exists(legacyPath))
+			{
+				Directory.CreateDirectory(SettingsDir);
+				File.Copy(legacyPath, SettingsPath, overwrite: false);
+			}
 			if (File.Exists(SettingsPath))
 			{
 				AppSettings? cfg = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath), new JsonSerializerOptions

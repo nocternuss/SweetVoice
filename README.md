@@ -1,4 +1,4 @@
-﻿# CanliCeviri
+﻿# SweetVoice
 
 A floating Windows subtitle overlay that translates live audio from games, Discord, browsers, meetings, or your microphone — without joining calls as a bot and without needing any API keys.
 
@@ -8,7 +8,7 @@ Speech recognition runs locally on your CPU using Whisper (`ggml-base-q5_1`), bu
 
 ## Download
 
-Download `CanliCeviri.exe` from the [latest release](https://github.com/nocternuss/CanliCeviri/releases/latest) and run it directly on Windows 10 or 11 (x64).
+Download `SweetVoice.exe` from the [latest release](https://github.com/nocternuss/SweetVoice/releases/latest) and run it directly on Windows 10 or 11 (x64).
 
 > **Why is the `.exe` ~112 MB?**
 > Everything is packed into one portable file so it runs on a fresh PC with zero setup:
@@ -48,7 +48,7 @@ Download `CanliCeviri.exe` from the [latest release](https://github.com/nocternu
 
 Local Whisper runs completely free and offline (you can also download `ggml-small-q5_1` inside Settings → Engines & AI for higher accuracy).
 
-If you want faster streaming or cloud diarization, open **Engines & AI → Pro / Cloud Speed Boost** and add a key for Deepgram Nova-3, Soniox Realtime, Groq, DeepL, or Gemini. Keys are stored locally encrypted with Windows DPAPI (`%APPDATA%\CanliCeviri\settings.json`).
+If you want faster streaming or cloud diarization, open **Engines & AI → Pro / Cloud Speed Boost** and add a key for Deepgram Nova-3, Soniox Realtime, Groq, DeepL, or Gemini. Keys are stored locally encrypted with Windows DPAPI (`%APPDATA%\SweetVoice\settings.json`).
 
 ## Building from source
 

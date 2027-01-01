@@ -97,8 +97,8 @@ partial class Checks {
     Check(TranslationEngine.ListenOptions("en",16000,includeKeyterms:true).Contains("keyterm=innit"),"dg en keyterms");
     Check(SlangNaturalizer.PreProcess("C'est chelou, lowkey innit.","fr").Contains("bizarre") && SlangNaturalizer.PreProcess("C'est chelou, lowkey innit.","fr").Contains("honestly"),"universal EN slang inside FR");
     Check(SlangNaturalizer.RestoreCustomNames("Ask lucas today.","Bugün lucas'a sor.",new[]{"Lucas"}).Contains("Lucas"),"custom name restore");
-    var fakeRel=UpdateService.ParseReleaseJson("{\"tag_name\":\"v4.1.2\",\"html_url\":\"https://github.com/nocternuss/CanliCeviri/releases/tag/v4.1.2\",\"assets\":[{\"name\":\"CanliCeviri.exe\",\"browser_download_url\":\"https://github.com/nocternuss/CanliCeviri/releases/download/v4.1.2/CanliCeviri.exe\",\"size\":120000000}]}",new Version(4,0,0));
-    Check(fakeRel!=null && UpdateService.IsNewerVersion(fakeRel.LatestVersion,new Version(4,0,0)) && fakeRel.AssetUrl!.EndsWith("CanliCeviri.exe"),"update service parse");
+    var fakeRel=UpdateService.ParseReleaseJson("{\"tag_name\":\"v4.1.2\",\"html_url\":\"https://github.com/nocternuss/SweetVoice/releases/tag/v4.1.2\",\"assets\":[{\"name\":\"SweetVoice.exe\",\"browser_download_url\":\"https://github.com/nocternuss/SweetVoice/releases/download/v4.1.2/SweetVoice.exe\",\"size\":120000000}]}",new Version(1,1,0));
+    Check(fakeRel!=null && UpdateService.IsNewerVersion(fakeRel.LatestVersion,new Version(1,1,0)) && fakeRel.AssetUrl!.EndsWith("SweetVoice.exe"),"update service parse");
     Check(!UpdateService.IsNewerVersion(new Version(4,0,0),new Version(4,0,0)),"update service same version");
     Check(new AppSettings().ResolveEffectiveEngine()=="FreeBuiltIn","zero-api default Whisper");
     // v5.0 VocabService + SummaryService + Dual-Channel You speaker tests
@@ -299,7 +299,7 @@ partial class Checks {
  }
  static void Ui(bool testAudio){
     var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-    app.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/CanliCeviri;component/Theme.xaml",UriKind.Relative)});
+    app.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/SweetVoice;component/Theme.xaml",UriKind.Relative)});
     var cfg=new AppSettings{SourceIso="fr"};
     foreach(var lang in new[]{"en","tr","fr"}){
       cfg.UiLanguage=lang; Loc.Current=lang;

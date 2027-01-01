@@ -75,7 +75,7 @@ public sealed class AudioCapture : IDisposable
 
 	private static readonly HashSet<string> IgnoredProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 	{
-		"CanliCeviri", "TextInputHost", "ApplicationFrameHost", "nvcontainer", "LEDKeeper2",
+		"CanliCeviri", "SweetVoice", "TextInputHost", "ApplicationFrameHost", "nvcontainer", "LEDKeeper2",
 		"audiodg", "svchost", "ShellExperienceHost", "StartMenuExperienceHost",
 		"SystemSettings", "NVIDIA Overlay", "NVDisplay.Container", "explorer", "SearchHost",
 		"Antigravity", "msedgewebview2", "DiscordSystemHelper", "BraveCrashHandler", "BraveCrashHandler64"

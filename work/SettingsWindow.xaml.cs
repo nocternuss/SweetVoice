@@ -563,7 +563,7 @@ public partial class SettingsWindow : Window
 			Microsoft.Win32.SaveFileDialog sfd = new()
 			{
 				Filter = "CSV File (*.csv)|*.csv",
-				FileName = $"CanliCeviri_Vocab_{DateTime.Now:yyyyMMdd}.csv"
+				FileName = $"SweetVoice_Vocab_{DateTime.Now:yyyyMMdd}.csv"
 			};
 			if (sfd.ShowDialog() == true)
 			{

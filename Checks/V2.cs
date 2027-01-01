@@ -122,6 +122,13 @@ partial class Checks {
     Check(SpeechTtsService.SplitIntoTtsChunks(new string('a', 120) + ". " + new string('b', 120), 150).Count == 2, "tts chunk split");
     Check(UpdateService.TryParseTagVersion("v1.1", out var v11) && v11 == new Version(1, 1, 0) && UpdateService.IsNewerVersion(v11, new Version(1, 0, 0)), "v1.1 newer than v1");
     Check(UpdateService.CurrentVersionShort == "1.1.0", "current version 1.1.0");
+    Check(ThemePalette.Normalize("Glass") == "Glass" &&
+          ThemePalette.Normalize("CinemaGlass") == "Glass" &&
+          ThemePalette.Normalize("Dark") == "Dark" &&
+          ThemePalette.Normalize("Carbon") == "Dark" &&
+          ThemePalette.Normalize("HighContrast") == "Dark" &&
+          ThemePalette.Normalize("White") == "White" &&
+          ThemePalette.Normalize("Frost") == "White", "3-theme normalize and legacy migration");
     Check(TranslationEngine.IsHallucination("İzlediğiniz için teşekkür ederim.") &&
           TranslationEngine.IsHallucination("Musique") &&
           TranslationEngine.IsHallucination("Merci d’avoir regardé.") &&

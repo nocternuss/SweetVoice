@@ -59,6 +59,7 @@
            because WPF Clipboard / System.Private.Windows.Core directly require them at runtime! -->
       <FilesToBundle Remove="@(FilesToBundle)" Condition="
         '%(FilesToBundle.Extension)' == '.so' OR
+        '%(FilesToBundle.Extension)' == '.dylib' OR
         $([System.String]::Copy('%(FilesToBundle.RelativePath)').Contains('win-arm64')) OR
         $([System.String]::Copy('%(FilesToBundle.RelativePath)').Contains('win-x86')) OR
         $([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('System.Windows.Forms')) OR
@@ -69,6 +70,24 @@
         $([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('mscordaccore')) OR
         '%(FilesToBundle.Filename)' == 'mscordbi' OR
         '%(FilesToBundle.Filename)' == 'createdump' OR
+        '%(FilesToBundle.Filename)' == 'clrgcexp' OR
+        '%(FilesToBundle.Filename)' == 'clretwrc' OR
+        '%(FilesToBundle.Filename)' == 'msquic' OR
+        '%(FilesToBundle.Filename)' == 'System.Windows.Controls.Ribbon' OR
+        '%(FilesToBundle.Filename)' == 'ReachFramework' OR
+        '%(FilesToBundle.Filename)' == 'System.Printing' OR
+        '%(FilesToBundle.Filename)' == 'PresentationUI' OR
+        '%(FilesToBundle.Filename)' == 'PresentationFramework.Fluent' OR
+        '%(FilesToBundle.Filename)' == 'PresentationFramework.Luna' OR
+        '%(FilesToBundle.Filename)' == 'PresentationFramework.Aero' OR
+        '%(FilesToBundle.Filename)' == 'PresentationFramework.AeroLite' OR
+        '%(FilesToBundle.Filename)' == 'PresentationFramework.Royale' OR
+        '%(FilesToBundle.Filename)' == 'PresentationFramework.Classic' OR
+        '%(FilesToBundle.Filename)' == 'System.Drawing.Common' OR
+        '%(FilesToBundle.Filename)' == 'System.Private.Windows.GdiPlus' OR
+        '%(FilesToBundle.Filename)' == 'System.Text.Encoding.CodePages' OR
+        '%(FilesToBundle.Filename)' == 'System.Threading.Tasks.Dataflow' OR
+        '%(FilesToBundle.Filename)' == 'System.Private.Xml.Linq' OR
         '%(FilesToBundle.Filename)' == 'System.Design' OR
         '%(FilesToBundle.Filename)' == 'System.DirectoryServices' OR
         '%(FilesToBundle.Filename)' == 'System.Net.Mail' OR

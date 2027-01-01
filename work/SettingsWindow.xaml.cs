@@ -118,12 +118,11 @@ public partial class SettingsWindow : Window
 		PwdSoniox.Text = ResultSettings.SonioxKey ?? "";
 		PwdGemini.Text = ResultSettings.GeminiKey ?? "";
 		TxtCustomNames.Text = ResultSettings.CustomNames ?? "";
-		switch (ResultSettings.ThemePreset)
+		switch (ThemePalette.Normalize(ResultSettings.ThemePreset))
 		{
-			case "CinemaGlass": RbThemeCinema.IsChecked = true; break;
-			case "HighContrast": RbThemeContrast.IsChecked = true; break;
-			case "Frost": RbThemeFrost.IsChecked = true; break;
-			default: RbThemeCarbon.IsChecked = true; break;
+			case "Dark": RbThemeDark.IsChecked = true; break;
+			case "White": RbThemeWhite.IsChecked = true; break;
+			default: RbThemeGlass.IsChecked = true; break;
 		}
 		switch (ResultSettings.DisplayMode)
 		{
@@ -170,10 +169,11 @@ public partial class SettingsWindow : Window
 		_initializing = false;
 		ApplyLocalization();
 		RefreshEngineSummary();
+		ApplySettingsTheme();
 		UpdateAppearancePreview();
 		_previewTimer.Tick+=(_,_)=>UpdateMeter();
 		Loaded+=(_,_)=>{
-			Win32Helper.SetGlassBlur(this, ResultSettings.EnableGlassBlur, 0xCC, 6, 7, 10);
+			ApplySettingsBackdrop();
 			AnimateWindowEntrance();
 			PreviewSelected();
 			if (ResultSettings.AutoCheckUpdates) _ = CheckUpdatesAsync(false);
@@ -311,10 +311,9 @@ public partial class SettingsWindow : Window
 		BtnDeleteSmall.Content = Loc.Get("btn_delete_model");
 		BtnDeleteTurbo.Content = Loc.Get("btn_delete_model");
 		LblThemePreset.Text = Loc.Get("lbl_theme_preset");
-		RbThemeCarbon.Content = Loc.Get("theme_carbon");
-		RbThemeCinema.Content = Loc.Get("theme_cinema");
-		RbThemeContrast.Content = Loc.Get("theme_contrast");
-		RbThemeFrost.Content = Loc.Get("theme_frost");
+		RbThemeGlass.Content = Loc.Get("theme_glass");
+		RbThemeDark.Content = Loc.Get("theme_dark");
+		RbThemeWhite.Content = Loc.Get("theme_white");
 		LblChkTrOnTop.Text = Loc.Get("lbl_line_order");
 		if (_pendingUpdate != null)
 		{
@@ -558,7 +557,7 @@ public partial class SettingsWindow : Window
 		if (tag == "gaming")
 		{
 			RbModeClean.IsChecked = true;
-			RbThemeCinema.IsChecked = true;
+			RbThemeGlass.IsChecked = true;
 			ChkFocus.IsChecked = true;
 			ChkDualMic.IsChecked = false;
 			ChkGlassBlur.IsChecked = true;
@@ -567,7 +566,7 @@ public partial class SettingsWindow : Window
 		else if (tag == "media")
 		{
 			RbModeCompact.IsChecked = true;
-			RbThemeCarbon.IsChecked = true;
+			RbThemeGlass.IsChecked = true;
 			ChkFocus.IsChecked = false;
 			ChkDualMic.IsChecked = false;
 			ChkGlassBlur.IsChecked = true;
@@ -576,21 +575,22 @@ public partial class SettingsWindow : Window
 		else if (tag == "meeting")
 		{
 			RbModeFeed.IsChecked = true;
-			RbThemeCarbon.IsChecked = true;
+			RbThemeDark.IsChecked = true;
 			ChkFocus.IsChecked = false;
 			ChkDualMic.IsChecked = true;
 			ChkGlassBlur.IsChecked = true;
 			ChkStitch.IsChecked = true;
 		}
 		HighlightQuickStartCard(tag);
+		ApplySettingsTheme();
 		UpdateAppearancePreview();
 		PreviewSelected();
 	}
 
 	private void HighlightQuickStartCard(string activeTag)
 	{
-		var onBorder = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255));
-		var offBorder = (Brush)FindResource("CardBorderBrush");
+		var onBorder = (Brush)TryFindResource("ActivePipBrush") ?? Brushes.White;
+		var offBorder = (Brush)TryFindResource("CardBorderBrush") ?? Brushes.Transparent;
 		BtnQsGaming.BorderBrush = activeTag == "gaming" ? onBorder : offBorder;
 		BtnQsMedia.BorderBrush = activeTag == "media" ? onBorder : offBorder;
 		BtnQsMeeting.BorderBrush = activeTag == "meeting" ? onBorder : offBorder;
@@ -678,9 +678,29 @@ public partial class SettingsWindow : Window
 		}
 	}
 
+	private void ApplySettingsTheme()
+	{
+		ThemePalette.Apply(this, CurrentThemePreset);
+		if (IsLoaded) ApplySettingsBackdrop();
+	}
+
+	private void ApplySettingsBackdrop()
+	{
+		string theme = CurrentThemePreset;
+		bool blurOn = ChkGlassBlur.IsChecked == true && theme == "Glass";
+		if (blurOn)
+			Win32Helper.SetGlassBlur(this, true, 0xA8, 16, 20, 30);
+		else
+			Win32Helper.SetGlassBlur(this, false, 0, 0, 0, 0);
+	}
+
 	private void AppearancePreview_Changed(object sender, RoutedEventArgs e)
 	{
-		if (!_initializing) UpdateAppearancePreview();
+		if (!_initializing)
+		{
+			ApplySettingsTheme();
+			UpdateAppearancePreview();
+		}
 	}
 
 	private void UpdateAppearancePreview()
@@ -692,57 +712,40 @@ public partial class SettingsWindow : Window
 		bool showOrig = ChkShowOriginal.IsChecked == true;
 		bool trTop = ChkTrOnTop.IsChecked == true;
 		bool cleanNoBox = CurrentDisplayMode == "Clean" && ChkCleanNoBox.IsChecked == true;
+		double radius = CurrentDisplayMode == "Compact" ? 22 : CurrentDisplayMode == "Clean" ? 12 : 14;
+		PreviewSurface.CornerRadius = new CornerRadius(radius);
+
 		if (cleanNoBox)
 		{
-			PreviewSurface.CornerRadius = new CornerRadius(12);
-			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
-			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255));
+			PreviewSurface.Background = ThemePalette.Solid(42, 20, 24, 34);
+			PreviewSurface.BorderBrush = ThemePalette.Solid(46, 255, 255, 255);
 		}
-		else if (theme == "HighContrast")
+		else if (theme == "White")
 		{
-			PreviewSurface.CornerRadius = new CornerRadius(13);
-			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(252, 0, 0, 0));
-			PreviewSurface.BorderBrush = Brushes.White;
+			// W3 · Warm Alabaster
+			PreviewSurface.Background = ThemePalette.Solid(252, 250, 248, 245);
+			PreviewSurface.BorderBrush = ThemePalette.Solid(44, 68, 60, 50);
 		}
-		else if (theme == "Frost")
+		else if (theme == "Dark")
 		{
-			PreviewSurface.CornerRadius = new CornerRadius(14);
-			PreviewSurface.Background = new LinearGradientBrush(Color.FromArgb(242, 244, 247, 252), Color.FromArgb(248, 229, 234, 243), 90);
-			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(42, 15, 23, 42));
-		}
-		else if (CurrentDisplayMode == "Clean")
-		{
-			PreviewSurface.CornerRadius = new CornerRadius(12);
-			PreviewSurface.Background = new LinearGradientBrush(Color.FromArgb(236, 8, 10, 16), Color.FromArgb(244, 4, 5, 8), 90);
-			PreviewSurface.BorderBrush = (Brush)FindResource("CardBorderBrush");
-		}
-		else if (CurrentDisplayMode == "Compact")
-		{
-			byte a = (byte)Math.Clamp((int)(op * 2.75), 180, 248);
-			PreviewSurface.CornerRadius = new CornerRadius(22);
-			PreviewSurface.Background = new LinearGradientBrush(Color.FromArgb(a, 10, 13, 20), Color.FromArgb((byte)Math.Min(252, a + 6), 4, 5, 8), 90);
-			PreviewSurface.BorderBrush = (Brush)FindResource("WindowOuterRimBrush");
-		}
-		else if (theme == "CinemaGlass")
-		{
-			PreviewSurface.CornerRadius = new CornerRadius(14);
-			byte a = (byte)Math.Clamp((int)(op * 2.15), 140, 215);
-			PreviewSurface.Background = new LinearGradientBrush(Color.FromArgb(a, 8, 11, 17), Color.FromArgb((byte)Math.Min(232, a + 12), 4, 5, 9), 90);
-			PreviewSurface.BorderBrush = (Brush)FindResource("WindowOuterRimBrush");
+			// D2 · Matte Graphite
+			byte a = (byte)Math.Clamp((int)(op * 2.75), 210, 252);
+			PreviewSurface.Background = ThemePalette.Solid(a, 20, 21, 25);
+			PreviewSurface.BorderBrush = ThemePalette.Solid(32, 255, 255, 255);
 		}
 		else
 		{
-			PreviewSurface.CornerRadius = new CornerRadius(14);
-			byte a = (byte)Math.Clamp((int)(op * 2.82), 195, 250);
-			PreviewSurface.Background = new LinearGradientBrush(Color.FromArgb(a, 10, 13, 20), Color.FromArgb((byte)Math.Min(252, a + 4), 4, 5, 8), 90);
-			PreviewSurface.BorderBrush = (Brush)FindResource("WindowOuterRimBrush");
+			// G1 · Smoked Liquid Glass
+			byte aTop = (byte)Math.Clamp((int)(op * 2.05), 130, 216);
+			byte aBot = (byte)Math.Clamp(aTop + 18, 148, 234);
+			PreviewSurface.Background = ThemePalette.Grad(aTop, 22, 26, 36, aBot, 12, 15, 22);
+			PreviewSurface.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(64, 255, 255, 255);
 		}
 		string orig = "Attends, je suis juste derrière toi.";
 		string tr = Loc.Current == "tr" ? "Bekle, hemen arkandayım." : "Wait, I'm right behind you.";
-		bool frostText = theme == "Frost" && !cleanNoBox;
-		Brush origBr = frostText ? new SolidColorBrush(Color.FromRgb(82, 95, 118))
-			: (theme == "HighContrast" ? new SolidColorBrush(Color.FromRgb(253, 224, 71)) : new SolidColorBrush(Color.FromRgb(148, 159, 178)));
-		Brush trBr = frostText ? new SolidColorBrush(Color.FromRgb(11, 16, 26)) : Brushes.White;
+		bool lightText = theme == "White" && !cleanNoBox;
+		Brush origBr = lightText ? ThemePalette.Solid(255, 87, 83, 78) : ThemePalette.Solid(255, 162, 172, 190);
+		Brush trBr = lightText ? ThemePalette.Solid(255, 28, 25, 23) : Brushes.White;
 		var shadow = cleanNoBox ? new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 7, ShadowDepth = 1.5, Direction = 270, Opacity = 0.96 } : null;
 		PreviewLine1.Effect = shadow;
 		PreviewLine2.Effect = shadow;
@@ -805,9 +808,8 @@ public partial class SettingsWindow : Window
 	}
 
 	private string CurrentThemePreset =>
-		RbThemeFrost.IsChecked == true ? "Frost" :
-		RbThemeCinema.IsChecked == true ? "CinemaGlass" :
-		RbThemeContrast.IsChecked == true ? "HighContrast" : "Carbon";
+		RbThemeWhite.IsChecked == true ? "White" :
+		RbThemeDark.IsChecked == true ? "Dark" : "Glass";
 
 	private string CurrentDisplayMode =>
 		RbModeClean.IsChecked == true ? "Clean" :

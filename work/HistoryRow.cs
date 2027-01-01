@@ -10,7 +10,7 @@ public sealed class HistoryRow : INotifyPropertyChanged
 {
 	public const int YouSpeakerId = -2;
 
-	private static readonly Color[] SpeakerPalette = new Color[]
+	private static readonly Color[] DarkSpeakerPalette = new Color[]
 	{
 		Color.FromRgb(56, 189, 248),  // S1: Ice Cyan
 		Color.FromRgb(52, 211, 153),  // S2: Emerald Mint
@@ -19,64 +19,67 @@ public sealed class HistoryRow : INotifyPropertyChanged
 		Color.FromRgb(96, 165, 250),  // S5: Crisp Sky
 		Color.FromRgb(45, 212, 191)   // S6: Bright Teal
 	};
+	private static readonly Color[] LightSpeakerPalette = new Color[]
+	{
+		Color.FromRgb(2, 132, 199),   // S1: Deep Sky
+		Color.FromRgb(5, 150, 105),   // S2: Deep Emerald
+		Color.FromRgb(180, 83, 9),    // S3: Warm Ochre
+		Color.FromRgb(190, 18, 60),   // S4: Crimson
+		Color.FromRgb(37, 99, 235),   // S5: Cobalt
+		Color.FromRgb(15, 118, 110)   // S6: Deep Teal
+	};
 
-	private static readonly Color YouSpeakerColor = Color.FromRgb(163, 230, 53); // Granola-inspired crisp lime for "You"
-	private static readonly Color DefaultSpeakerColor = Color.FromRgb(203, 213, 225);
+	private static readonly SolidColorBrush[] SpeakerBrushes = BuildBrushes(DarkSpeakerPalette, 255);
+	private static readonly SolidColorBrush[] LightSpeakerBrushes = BuildBrushes(LightSpeakerPalette, 255);
+	private static readonly SolidColorBrush YouSpeakerBrush = Freeze(new SolidColorBrush(Color.FromRgb(163, 230, 53)));
+	private static readonly SolidColorBrush LightYouSpeakerBrush = Freeze(new SolidColorBrush(Color.FromRgb(21, 128, 61)));
+	private static readonly SolidColorBrush DefaultSpeakerBrush = Freeze(new SolidColorBrush(Color.FromRgb(203, 213, 225)));
+	private static readonly SolidColorBrush LightDefaultSpeakerBrush = Freeze(new SolidColorBrush(Color.FromRgb(87, 83, 78)));
 
-	private static readonly SolidColorBrush[] SpeakerBrushes = BuildBrushes(255);
-	private static readonly SolidColorBrush[] PillBgBrushes = BuildBrushes(24);
-	private static readonly SolidColorBrush[] PillBorderBrushes = BuildBrushes(76);
+	// 3-Theme row surfaces: G1 Smoked Liquid Glass, D2 Matte Graphite, W3 Warm Alabaster
+	private static readonly Brush GlassActiveBg = FreezeGrad(Color.FromArgb(28, 255, 255, 255), Color.FromArgb(14, 255, 255, 255));
+	private static readonly SolidColorBrush GlassActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)));
+	private static readonly SolidColorBrush GlassSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(16, 255, 255, 255)));
+	private static readonly Brush GlassCleanBg = FreezeGrad(Color.FromArgb(216, 18, 22, 32), Color.FromArgb(232, 10, 13, 20));
+	private static readonly Brush GlassCleanBorder = FreezeGrad(Color.FromArgb(60, 255, 255, 255), Color.FromArgb(20, 255, 255, 255));
 
-	private static readonly SolidColorBrush YouSpeakerBrush = Freeze(new SolidColorBrush(YouSpeakerColor));
-	private static readonly SolidColorBrush YouPillBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(26, 163, 230, 53)));
-	private static readonly SolidColorBrush YouPillBorderBrush = Freeze(new SolidColorBrush(Color.FromArgb(84, 163, 230, 53)));
+	private static readonly SolidColorBrush DarkActiveBg = Freeze(new SolidColorBrush(Color.FromRgb(28, 30, 36)));
+	private static readonly SolidColorBrush DarkActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)));
+	private static readonly SolidColorBrush DarkSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(12, 255, 255, 255)));
+	private static readonly SolidColorBrush DarkCleanBg = Freeze(new SolidColorBrush(Color.FromArgb(244, 20, 21, 25)));
+	private static readonly SolidColorBrush DarkCleanBorder = Freeze(new SolidColorBrush(Color.FromArgb(34, 255, 255, 255)));
 
-	private static readonly SolidColorBrush DefaultSpeakerBrush = Freeze(new SolidColorBrush(DefaultSpeakerColor));
-	private static readonly SolidColorBrush DefaultPillBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(20, 203, 213, 225)));
-	private static readonly SolidColorBrush DefaultPillBorderBrush = Freeze(new SolidColorBrush(Color.FromArgb(56, 203, 213, 225)));
+	private static readonly SolidColorBrush WhiteActiveBg = Freeze(new SolidColorBrush(Color.FromRgb(255, 255, 255)));
+	private static readonly SolidColorBrush WhiteActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(28, 68, 60, 50)));
+	private static readonly SolidColorBrush WhiteSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(16, 68, 60, 50)));
+	private static readonly SolidColorBrush WhiteCleanBg = Freeze(new SolidColorBrush(Color.FromArgb(246, 250, 248, 245)));
+	private static readonly SolidColorBrush WhiteCleanBorder = Freeze(new SolidColorBrush(Color.FromArgb(38, 68, 60, 50)));
 
-	// Liquid glass editorial surfaces — zero card soup!
-	private static readonly Brush ActiveRowBg = FreezeGrad(Color.FromArgb(20, 255, 255, 255), Color.FromArgb(10, 255, 255, 255));
-	private static readonly SolidColorBrush SettledRowBg = Freeze(new SolidColorBrush(Color.FromArgb(0, 255, 255, 255)));
-	private static readonly SolidColorBrush ActiveRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)));
-	private static readonly SolidColorBrush SettledRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(12, 255, 255, 255)));
-	private static readonly Brush CinemaRowBg = FreezeGrad(Color.FromArgb(182, 8, 11, 17), Color.FromArgb(196, 4, 5, 9));
-	private static readonly Brush CleanRowBg = FreezeGrad(Color.FromArgb(234, 9, 12, 18), Color.FromArgb(244, 3, 4, 8));
-	private static readonly Brush CleanRowBorder = FreezeGrad(Color.FromArgb(50, 255, 255, 255), Color.FromArgb(18, 255, 255, 255));
-	private static readonly SolidColorBrush CinemaRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(0, 255, 255, 255)));
-	private static readonly SolidColorBrush ContrastRowBg = Freeze(new SolidColorBrush(Color.FromArgb(248, 0, 0, 0)));
-	private static readonly SolidColorBrush ContrastRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(210, 255, 255, 255)));
+	private static readonly Brush CinemaRowBg = FreezeGrad(Color.FromArgb(176, 12, 15, 22), Color.FromArgb(196, 8, 10, 16));
 	private static readonly SolidColorBrush TransparentRowBrush = Freeze(new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)));
-
-	// Frost (Light Frosted Glass) theme brushes
-	private static readonly Brush FrostActiveRowBg = FreezeGrad(Color.FromArgb(22, 15, 23, 42), Color.FromArgb(10, 15, 23, 42));
-	private static readonly SolidColorBrush FrostActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(30, 15, 23, 42)));
-	private static readonly SolidColorBrush FrostSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(14, 15, 23, 42)));
-	private static readonly Brush FrostCleanRowBg = FreezeGrad(Color.FromArgb(236, 245, 247, 251), Color.FromArgb(244, 232, 237, 245));
-	private static readonly Brush FrostCleanRowBorder = FreezeGrad(Color.FromArgb(46, 15, 23, 42), Color.FromArgb(20, 15, 23, 42));
-	private static readonly SolidColorBrush FrostActiveText = Freeze(new SolidColorBrush(Color.FromRgb(11, 16, 26)));
-	private static readonly SolidColorBrush FrostSettledText = Freeze(new SolidColorBrush(Color.FromRgb(30, 41, 59)));
-	private static readonly SolidColorBrush FrostOrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(82, 95, 118)));
-	private static readonly SolidColorBrush FrostTimeBrush = Freeze(new SolidColorBrush(Color.FromRgb(100, 116, 139)));
-	private static readonly SolidColorBrush DarkTimeBrush = Freeze(new SolidColorBrush(Color.FromRgb(114, 126, 148)));
 
 	private static readonly SolidColorBrush ActiveFinalText = Freeze(new SolidColorBrush(Color.FromRgb(248, 250, 252)));
 	private static readonly SolidColorBrush ActiveLiveText = Freeze(new SolidColorBrush(Color.FromRgb(234, 240, 248)));
-	private static readonly SolidColorBrush SettledText = Freeze(new SolidColorBrush(Color.FromRgb(220, 226, 236)));
-	private static readonly SolidColorBrush OrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(148, 159, 178)));
-	private static readonly SolidColorBrush ContrastOrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(253, 224, 71)));
+	private static readonly SolidColorBrush SettledText = Freeze(new SolidColorBrush(Color.FromRgb(220, 224, 232)));
+	private static readonly SolidColorBrush OrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(162, 172, 190)));
+	private static readonly SolidColorBrush DarkTimeBrush = Freeze(new SolidColorBrush(Color.FromRgb(126, 134, 150)));
+
+	private static readonly SolidColorBrush WhiteActiveText = Freeze(new SolidColorBrush(Color.FromRgb(28, 25, 23)));
+	private static readonly SolidColorBrush WhiteSettledText = Freeze(new SolidColorBrush(Color.FromRgb(54, 49, 45)));
+	private static readonly SolidColorBrush WhiteOrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(87, 83, 78)));
+	private static readonly SolidColorBrush WhiteTimeBrush = Freeze(new SolidColorBrush(Color.FromRgb(120, 113, 108)));
 	private static readonly Effect CinematicShadow = FreezeEffect(new DropShadowEffect { Color = Colors.Black, BlurRadius = 7, ShadowDepth = 1.5, Direction = 270, Opacity = 0.96 });
 
 	private static SolidColorBrush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
 	private static LinearGradientBrush FreezeGrad(Color top, Color bot) { var b = new LinearGradientBrush(top, bot, 90); b.Freeze(); return b; }
 	private static Effect FreezeEffect(Effect e) { e.Freeze(); return e; }
 
-	private static SolidColorBrush[] BuildBrushes(byte alpha)
+	private static SolidColorBrush[] BuildBrushes(Color[] palette, byte alpha)
 	{
-		SolidColorBrush[] arr = new SolidColorBrush[SpeakerPalette.Length];
-		for (int i = 0; i < SpeakerPalette.Length; i++)
+		SolidColorBrush[] arr = new SolidColorBrush[palette.Length];
+		for (int i = 0; i < palette.Length; i++)
 		{
-			Color c = SpeakerPalette[i];
+			Color c = palette[i];
 			arr[i] = Freeze(new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B)));
 		}
 		return arr;
@@ -95,7 +98,7 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	private bool _isCleanMode;
 	private bool _cleanNoBox;
 	private int _ageRank;
-	private string _themePreset = "Carbon";
+	private string _themePreset = "Glass";
 	private double _fontSize = 16.0;
 
 	public int UttId { get; init; }
@@ -112,8 +115,6 @@ public sealed class HistoryRow : INotifyPropertyChanged
 				_speakerId = value;
 				Notify(nameof(SpeakerId));
 				Notify(nameof(SpeakerBrush));
-				Notify(nameof(PillBgBrush));
-				Notify(nameof(PillBorderBrush));
 			}
 		}
 	}
@@ -269,23 +270,26 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	public CornerRadius RowCorner => _isCleanMode ? new CornerRadius(12) : new CornerRadius(9);
 	public Thickness RowPad => _isCleanMode ? (_cleanNoBox ? new Thickness(12, 4, 12, 5) : new Thickness(18, 8, 18, 9)) : new Thickness(10, 7, 12, 8);
 	public Thickness RowMargin => _isCleanMode ? new Thickness(0, 0, 0, 7) : new Thickness(0, 0, 4, 4);
-	public Thickness RowBorderThick => _isCleanMode ? (_cleanNoBox ? new Thickness(0) : new Thickness(1)) : (_themePreset == "HighContrast" ? new Thickness(1) : new Thickness(0, 0, 0, 1));
+	public Thickness RowBorderThick => _isCleanMode ? (_cleanNoBox ? new Thickness(0) : new Thickness(1)) : (_isActive ? new Thickness(1) : new Thickness(0, 0, 0, 1));
 	public Effect? RowTextEffect => (_isCleanMode && _cleanNoBox) ? CinematicShadow : null;
-	public SolidColorBrush TimeBrush => (_themePreset == "Frost" && !(_isCleanMode && _cleanNoBox)) ? FrostTimeBrush : DarkTimeBrush;
+	private bool IsLightText => _themePreset == "White" && !(_isCleanMode && _cleanNoBox);
+	public SolidColorBrush TimeBrush => IsLightText ? WhiteTimeBrush : DarkTimeBrush;
 
 	public string ThemePreset
 	{
 		get => _themePreset;
 		set
 		{
-			if (_themePreset != value)
+			string norm = ThemePalette.Normalize(value);
+			if (_themePreset != norm)
 			{
-				_themePreset = value;
+				_themePreset = norm;
 				Notify(nameof(RowBgBrush));
 				Notify(nameof(RowBorderBrush));
 				Notify(nameof(TopBrush));
 				Notify(nameof(BottomBrush));
 				Notify(nameof(TimeBrush));
+				Notify(nameof(SpeakerBrush));
 			}
 		}
 	}
@@ -328,8 +332,7 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	public double BottomFontSize => _originalOnTop ? _fontSize : OrigFontSize;
 	private SolidColorBrush EffectiveOrigBrush =>
 		(_isCleanMode && _cleanNoBox) ? ActiveLiveText :
-		_themePreset == "HighContrast" ? ContrastOrigBrush :
-		_themePreset == "Frost" ? FrostOrigBrush : OrigBrush;
+		IsLightText ? WhiteOrigBrush : OrigBrush;
 
 	public SolidColorBrush TopBrush => _originalOnTop ? EffectiveOrigBrush : TranslatedBrush;
 	public SolidColorBrush BottomBrush => _originalOnTop ? TranslatedBrush : EffectiveOrigBrush;
@@ -338,27 +341,28 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	public Visibility TopVis => _originalOnTop ? OrigVis : TrVis;
 	public Visibility BottomVis => _originalOnTop ? TrVis : OrigVis;
 
-	public SolidColorBrush SpeakerBrush => _speakerId == YouSpeakerId
-		? YouSpeakerBrush
-		: (_speakerId >= 0 ? SpeakerBrushes[_speakerId % SpeakerBrushes.Length] : DefaultSpeakerBrush);
-
-	public SolidColorBrush PillBgBrush => _speakerId == YouSpeakerId
-		? YouPillBgBrush
-		: (_speakerId >= 0 ? PillBgBrushes[_speakerId % PillBgBrushes.Length] : DefaultPillBgBrush);
-
-	public SolidColorBrush PillBorderBrush => _speakerId == YouSpeakerId
-		? YouPillBorderBrush
-		: (_speakerId >= 0 ? PillBorderBrushes[_speakerId % PillBorderBrushes.Length] : DefaultPillBorderBrush);
+	public SolidColorBrush SpeakerBrush
+	{
+		get
+		{
+			if (IsLightText)
+				return _speakerId == YouSpeakerId ? LightYouSpeakerBrush
+					: (_speakerId >= 0 ? LightSpeakerBrushes[_speakerId % LightSpeakerBrushes.Length] : LightDefaultSpeakerBrush);
+			return _speakerId == YouSpeakerId ? YouSpeakerBrush
+				: (_speakerId >= 0 ? SpeakerBrushes[_speakerId % SpeakerBrushes.Length] : DefaultSpeakerBrush);
+		}
+	}
 
 	public Brush RowBgBrush
 	{
 		get
 		{
 			if (_isCleanMode && _cleanNoBox) return TransparentRowBrush;
-			if (_themePreset == "HighContrast") return ContrastRowBg;
-			if (_themePreset == "Frost")
-				return _isCleanMode ? FrostCleanRowBg : (_isActive ? FrostActiveRowBg : SettledRowBg);
-			return _isCleanMode ? CleanRowBg : (_isCinemaMode ? CinemaRowBg : (_isActive ? ActiveRowBg : SettledRowBg));
+			if (_themePreset == "White")
+				return _isCleanMode ? WhiteCleanBg : (_isActive ? WhiteActiveBg : TransparentRowBrush);
+			if (_themePreset == "Dark")
+				return _isCleanMode ? DarkCleanBg : (_isCinemaMode ? CinemaRowBg : (_isActive ? DarkActiveBg : TransparentRowBrush));
+			return _isCleanMode ? GlassCleanBg : (_isCinemaMode ? CinemaRowBg : (_isActive ? GlassActiveBg : TransparentRowBrush));
 		}
 	}
 
@@ -367,14 +371,15 @@ public sealed class HistoryRow : INotifyPropertyChanged
 		get
 		{
 			if (_isCleanMode && _cleanNoBox) return TransparentRowBrush;
-			if (_themePreset == "HighContrast") return ContrastRowBorder;
-			if (_themePreset == "Frost")
-				return _isCleanMode ? FrostCleanRowBorder : (_isCinemaMode ? CinemaRowBorder : (_isActive ? FrostActiveBorder : FrostSettledBorder));
-			return _isCleanMode ? CleanRowBorder : (_isCinemaMode ? CinemaRowBorder : (_isActive ? ActiveRowBorder : SettledRowBorder));
+			if (_themePreset == "White")
+				return _isCleanMode ? WhiteCleanBorder : (_isCinemaMode ? TransparentRowBrush : (_isActive ? WhiteActiveBorder : WhiteSettledBorder));
+			if (_themePreset == "Dark")
+				return _isCleanMode ? DarkCleanBorder : (_isCinemaMode ? TransparentRowBrush : (_isActive ? DarkActiveBorder : DarkSettledBorder));
+			return _isCleanMode ? GlassCleanBorder : (_isCinemaMode ? TransparentRowBrush : (_isActive ? GlassActiveBorder : GlassSettledBorder));
 		}
 	}
 
-	// Progressive focus fade: latest line 100%, previous 86%, older 70%, oldest 54% (full opacity in Clean/Cinema)
+	// Progressive focus fade: latest line 100%, previous 86%, older 70%, oldest 56% (full opacity in Clean/Cinema)
 	public double RowOpacity => (_isCleanMode || _isCinemaMode || _isActive)
 		? 1.0
 		: (_ageRank <= 1 ? 0.86 : _ageRank == 2 ? 0.70 : 0.56);
@@ -383,8 +388,8 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	{
 		get
 		{
-			if (_themePreset == "Frost" && !(_isCleanMode && _cleanNoBox))
-				return _isActive ? FrostActiveText : FrostSettledText;
+			if (IsLightText)
+				return _isActive ? WhiteActiveText : WhiteSettledText;
 			return _isActive ? (_isFinal ? ActiveFinalText : ActiveLiveText) : SettledText;
 		}
 	}
@@ -456,7 +461,7 @@ public sealed class HistoryRow : INotifyPropertyChanged
 
 	private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
-	public static Color GetSpeakerColor(int speakerId) => speakerId >= 0
-		? SpeakerPalette[speakerId % SpeakerPalette.Length]
-		: DefaultSpeakerColor;
+	public static Color GetSpeakerColor(int speakerId) => speakerId == YouSpeakerId
+		? Color.FromRgb(163, 230, 53)
+		: (speakerId >= 0 ? DarkSpeakerPalette[speakerId % DarkSpeakerPalette.Length] : Color.FromRgb(203, 213, 225));
 }

@@ -321,7 +321,10 @@ public partial class OverlayWindow : Window
 		bool isCinema = _cfg.DisplayMode == "Cinema";
 		bool isCompact = _cfg.DisplayMode == "Compact";
 		bool isClean = _cfg.DisplayMode == "Clean";
-		string theme = _cfg.ThemePreset ?? "Carbon";
+		string theme = ThemePalette.Normalize(_cfg.ThemePreset);
+		_cfg.ThemePreset = theme;
+		ThemePalette.Apply(this, theme);
+
 		TxtDisplayMode.Text = DisplayModeShortLabel(_cfg.DisplayMode);
 		if (!isCompact && _isCompactCollapsed) SetCompactCollapsed(false, animate: false);
 
@@ -333,50 +336,43 @@ public partial class OverlayWindow : Window
 			TopSpecularLine.Visibility = Visibility.Collapsed;
 			ResizeGrip.Visibility = _mouseInside ? Visibility.Visible : Visibility.Collapsed;
 			bool showBar = _mouseInside || _isReplyOpen || _isHistoryOpen || _isPaused || _hasError || TunePopup.IsOpen;
-			HeaderChrome.Background = showBar ? CleanHoverBarBrush : TransparentBrush;
+			HeaderChrome.Background = showBar ? (theme == "White" ? ThemePalette.Solid(244, 250, 248, 245) : CleanHoverBarBrush) : TransparentBrush;
 			HoverToolbar.Opacity = showBar ? 1.0 : 0.0;
 		}
-		else if (theme == "HighContrast")
+		else if (theme == "White")
 		{
+			// W3 · Warm Alabaster
 			OuterRim.BorderThickness = new Thickness(1);
-			OuterRim.BorderBrush = FreezeBrush(Color.FromArgb(245, 255, 255, 255));
-			GlassRoot.Background = FreezeBrush(Color.FromArgb(250, 0, 0, 0));
+			OuterRim.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(42, 68, 60, 50);
+			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.85), 224, 253);
+			byte aBot = (byte)Math.Clamp(aTop + 2, 228, 255);
+			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 250, 248, 245), Color.FromArgb(aBot, 243, 239, 233));
 			SheenOverlay.Visibility = Visibility.Collapsed;
-			TopSpecularLine.Visibility = Visibility.Collapsed;
-			HeaderChrome.Background = TransparentBrush;
-			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
-		}
-		else if (theme == "Frost")
-		{
-			OuterRim.BorderThickness = new Thickness(1);
-			OuterRim.BorderBrush = FreezeBrush(Color.FromArgb(46, 15, 23, 42));
-			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.75), 205, 246);
-			byte aBot = (byte)Math.Clamp(aTop + 6, 212, 252);
-			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 244, 247, 252), Color.FromArgb(aBot, 230, 235, 244));
-			SheenOverlay.Visibility = Visibility.Visible;
 			TopSpecularLine.Visibility = Visibility.Visible;
 			HeaderChrome.Background = TransparentBrush;
 			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
-		else if (theme == "CinemaGlass" || isCinema)
+		else if (theme == "Dark")
 		{
+			// D2 · Matte Graphite
 			OuterRim.BorderThickness = new Thickness(1);
-			OuterRim.BorderBrush = (Brush)FindResource("WindowOuterRimBrush");
-			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.15), 140, 224);
-			byte aBot = (byte)Math.Clamp(aTop + 14, 154, 240);
-			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 8, 11, 17), Color.FromArgb(aBot, 4, 5, 9));
-			SheenOverlay.Visibility = Visibility.Visible;
+			OuterRim.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(32, 255, 255, 255);
+			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.82), 205, 252);
+			byte aBot = (byte)Math.Clamp(aTop + 3, 210, 255);
+			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 20, 21, 25), Color.FromArgb(aBot, 16, 17, 20));
+			SheenOverlay.Visibility = Visibility.Collapsed;
 			TopSpecularLine.Visibility = Visibility.Visible;
 			HeaderChrome.Background = TransparentBrush;
 			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
 		else
 		{
+			// G1 · Smoked Liquid Glass
 			OuterRim.BorderThickness = new Thickness(1);
-			OuterRim.BorderBrush = (Brush)FindResource("WindowOuterRimBrush");
-			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.75), 192, 246);
-			byte aBot = (byte)Math.Clamp(aTop + 8, 204, 252);
-			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 10, 13, 20), Color.FromArgb(aBot, 4, 5, 9));
+			OuterRim.BorderBrush = (Brush)TryFindResource("WindowOuterRimBrush") ?? ThemePalette.Solid(72, 255, 255, 255);
+			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * (isCinema ? 2.10 : 2.38)), 148, 224);
+			byte aBot = (byte)Math.Clamp(aTop + 16, 166, 240);
+			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 18, 22, 31), Color.FromArgb(aBot, 10, 13, 20));
 			SheenOverlay.Visibility = Visibility.Visible;
 			TopSpecularLine.Visibility = Visibility.Visible;
 			HeaderChrome.Background = TransparentBrush;
@@ -384,10 +380,6 @@ public partial class OverlayWindow : Window
 		}
 		ApplyGlassBackdrop();
 		Win32Helper.SetCaptureExcluded(this, _cfg.HideFromCapture);
-		bool isFrost = theme == "Frost" && !isClean;
-		var statusFg = isFrost ? FreezeBrush(Color.FromRgb(71, 85, 105)) : FreezeBrush(Color.FromRgb(138, 150, 173));
-		TxtStatus.Foreground = statusFg;
-		if (TxtStatusInline != null) TxtStatusInline.Foreground = statusFg;
 		MicMeterPanel.Visibility = _cfg.IncludeMic && !_cfg.AudioSourceId.Equals("mic:default", StringComparison.OrdinalIgnoreCase)
 			? Visibility.Visible
 			: Visibility.Collapsed;
@@ -417,15 +409,10 @@ public partial class OverlayWindow : Window
 
 	private void ApplyGlassBackdrop()
 	{
-		string theme = _cfg.ThemePreset ?? "Carbon";
-		bool blurOn = _cfg.EnableGlassBlur && theme != "HighContrast" && _cfg.DisplayMode != "Clean";
-		byte alpha = (theme == "CinemaGlass" || _cfg.DisplayMode == "Cinema")
-			? (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.35), 48, 165)
-			: (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.05), 80, 215);
-		if (theme == "Frost")
-			Win32Helper.SetGlassBlur(this, blurOn, alpha, 238, 242, 248);
-		else
-			Win32Helper.SetGlassBlur(this, blurOn, alpha, 4, 6, 10);
+		string theme = ThemePalette.Normalize(_cfg.ThemePreset);
+		bool blurOn = _cfg.EnableGlassBlur && theme == "Glass" && _cfg.DisplayMode != "Clean";
+		byte alpha = (byte)Math.Clamp((int)(_cfg.OpacityPct * (_cfg.DisplayMode == "Cinema" ? 1.25 : 1.55)), 54, 168);
+		Win32Helper.SetGlassBlur(this, blurOn, alpha, 14, 18, 26);
 	}
 
 	private void ApplyCinemaVisibility()
@@ -561,37 +548,27 @@ public partial class OverlayWindow : Window
 		}
 	}
 
+	private MenuItem MakeMenuItem(string header, Action? click = null, bool accent = false)
+	{
+		var mi = new MenuItem { Header = header };
+		if (accent) mi.Foreground = ThemePalette.IsLight(_cfg.ThemePreset) ? ThemePalette.Solid(255, 2, 132, 199) : ThemePalette.Solid(255, 56, 189, 248);
+		if (click != null) mi.Click += (_, _) => click();
+		return mi;
+	}
+
 	private void BtnLangPill_Click(object sender, RoutedEventArgs e)
 	{
-		System.Windows.Controls.ContextMenu cm = new System.Windows.Controls.ContextMenu
-		{
-			Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 17, 23)),
-			BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(64, 255, 255, 255)),
-			Foreground = System.Windows.Media.Brushes.White
-		};
-
+		ContextMenu cm = new();
 		void AddPair(string labelKey, string srcIso, string tgtIso)
 		{
 			bool active = _cfg.SourceIso.Equals(srcIso, StringComparison.OrdinalIgnoreCase) &&
 			              _cfg.TargetIso.Equals(tgtIso, StringComparison.OrdinalIgnoreCase);
-			System.Windows.Controls.MenuItem mi = new System.Windows.Controls.MenuItem
+			cm.Items.Add(MakeMenuItem((active ? "●  " : "    ") + Loc.Get(labelKey), () =>
 			{
-				Header = (active ? "●  " : "    ") + Loc.Get(labelKey),
-				Foreground = active ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(56, 189, 248)) : System.Windows.Media.Brushes.White,
-				Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 17, 23))
-			};
-			mi.Click += (_, _) =>
-			{
-				if (!active)
-				{
-					_cfg.SourceIso = srcIso;
-					_cfg.TargetIso = tgtIso;
-					_cfg.Save();
-					ApplyVisualSettings();
-					StartPipeline();
-				}
-			};
-			cm.Items.Add(mi);
+				if (active) return;
+				_cfg.SourceIso = srcIso; _cfg.TargetIso = tgtIso; _cfg.Save();
+				ApplyVisualSettings(); StartPipeline();
+			}, accent: active));
 		}
 
 		AddPair("quick_auto_tr", "auto", "tr");
@@ -607,115 +584,52 @@ public partial class OverlayWindow : Window
 		if (_cfg.SourceIso is not ("auto" or "en" or ""))
 		{
 			cm.Items.Add(new Separator());
-			System.Windows.Controls.MenuItem enMixItem = new System.Windows.Controls.MenuItem
+			cm.Items.Add(MakeMenuItem((_cfg.AllowEnglishMixing ? "●  " : "    ") + Loc.Get("universal_en_note"), () =>
 			{
-				Header = (_cfg.AllowEnglishMixing ? "●  " : "    ") + Loc.Get("universal_en_note"),
-				Foreground = _cfg.AllowEnglishMixing ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(163, 230, 53)) : System.Windows.Media.Brushes.White,
-				Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 17, 23))
-			};
-			enMixItem.Click += (_, _) =>
-			{
-				_cfg.AllowEnglishMixing = !_cfg.AllowEnglishMixing;
-				_cfg.Save();
-				ApplyVisualSettings();
-				StartPipeline();
-			};
-			cm.Items.Add(enMixItem);
+				_cfg.AllowEnglishMixing = !_cfg.AllowEnglishMixing; _cfg.Save();
+				ApplyVisualSettings(); StartPipeline();
+			}, accent: _cfg.AllowEnglishMixing));
 		}
 
 		cm.Items.Add(new Separator());
-
-		System.Windows.Controls.MenuItem uiMenu = new System.Windows.Controls.MenuItem
+		MenuItem uiMenu = MakeMenuItem("    " + Loc.Get("lbl_menu_lang") + " (EN / TR / FR)");
+		foreach (var (lbl, code) in new[] { ("English", "en"), ("Türkçe", "tr"), ("Français", "fr") })
 		{
-			Header = "    " + Loc.Get("lbl_menu_lang") + " (EN / TR / FR)",
-			Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(203, 213, 225)),
-			Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(10, 12, 16))
-		};
-		AddUiLangToSubmenu(uiMenu, "English", "en");
-		AddUiLangToSubmenu(uiMenu, "Türkçe", "tr");
-		AddUiLangToSubmenu(uiMenu, "Français", "fr");
+			bool active = Loc.Current == code;
+			uiMenu.Items.Add(MakeMenuItem((active ? "●  " : "    ") + lbl, () =>
+			{
+				_cfg.UiLanguage = code; Loc.Current = code; _cfg.Save();
+				ApplyLocalization(); SetStatus(EngineShortLabel() + " · " + SourceShortLabel(), isErr: false);
+			}, accent: active));
+		}
 		cm.Items.Add(uiMenu);
-
-		System.Windows.Controls.MenuItem settingsItem = new System.Windows.Controls.MenuItem
-		{
-			Header = "    " + Loc.Get("quick_open_settings"),
-			Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184)),
-			Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 17, 23))
-		};
-		settingsItem.Click += (_, _) => BtnSettings_Click(this, new RoutedEventArgs());
-		cm.Items.Add(settingsItem);
-
+		cm.Items.Add(MakeMenuItem("    " + Loc.Get("quick_open_settings"), () => BtnSettings_Click(this, new RoutedEventArgs())));
 		cm.PlacementTarget = BtnLangPill;
 		cm.Placement = PlacementMode.Bottom;
 		cm.IsOpen = true;
 	}
 
-	private void AddUiLangToSubmenu(System.Windows.Controls.MenuItem parent, string label, string uiCode)
-	{
-		bool active = Loc.Current == uiCode;
-		System.Windows.Controls.MenuItem mi = new System.Windows.Controls.MenuItem
-		{
-			Header = (active ? "●  " : "    ") + label,
-			Foreground = active ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(52, 211, 153)) : System.Windows.Media.Brushes.White,
-			Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 17, 23))
-		};
-		mi.Click += (_, _) =>
-		{
-			_cfg.UiLanguage = uiCode;
-			Loc.Current = uiCode;
-			_cfg.Save();
-			ApplyLocalization();
-			SetStatus(EngineShortLabel() + " · " + SourceShortLabel(), isErr: false);
-		};
-		parent.Items.Add(mi);
-	}
-
 	private void BtnAudioPill_Click(object sender, RoutedEventArgs e)
 	{
-		ContextMenu cm = new ContextMenu
-		{
-			Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)),
-			BorderBrush = new SolidColorBrush(Color.FromArgb(64, 255, 255, 255)),
-			Foreground = Brushes.White
-		};
+		ContextMenu cm = new();
 		foreach (AudioSourceOption opt in AudioCapture.ListSources().Take(12))
 		{
 			bool active = _cfg.AudioSourceId.Equals(opt.Id, StringComparison.OrdinalIgnoreCase);
-			MenuItem mi = new MenuItem
+			cm.Items.Add(MakeMenuItem((active ? "●  " : "    ") + opt.DisplayName, () =>
 			{
-				Header = (active ? "●  " : "    ") + opt.DisplayName,
-				Foreground = active ? StatusOkBrush : Brushes.White,
-				Background = new SolidColorBrush(Color.FromRgb(14, 17, 23))
-			};
-			mi.Click += (_, _) =>
-			{
-				if (!active)
-				{
-					_cfg.AudioSourceId = opt.Id;
-					_cfg.Save();
-					ApplyVisualSettings();
-					StartPipeline();
-				}
-			};
-			cm.Items.Add(mi);
+				if (active) return;
+				_cfg.AudioSourceId = opt.Id; _cfg.Save();
+				ApplyVisualSettings(); StartPipeline();
+			}, accent: active));
 		}
 		if (!_cfg.AudioSourceId.Equals("mic:default", StringComparison.OrdinalIgnoreCase))
 		{
 			cm.Items.Add(new Separator());
-			MenuItem dualMi = new MenuItem
+			cm.Items.Add(MakeMenuItem((_cfg.IncludeMic ? "●  " : "    ") + Loc.Get("chk_dual_mic"), () =>
 			{
-				Header = (_cfg.IncludeMic ? "●  " : "    ") + Loc.Get("chk_dual_mic"),
-				Foreground = _cfg.IncludeMic ? new SolidColorBrush(Color.FromRgb(163, 230, 53)) : Brushes.White,
-				Background = new SolidColorBrush(Color.FromRgb(14, 17, 23))
-			};
-			dualMi.Click += (_, _) =>
-			{
-				_cfg.IncludeMic = !_cfg.IncludeMic;
-				_cfg.Save();
-				ApplyVisualSettings();
-				StartPipeline();
-			};
-			cm.Items.Add(dualMi);
+				_cfg.IncludeMic = !_cfg.IncludeMic; _cfg.Save();
+				ApplyVisualSettings(); StartPipeline();
+			}, accent: _cfg.IncludeMic));
 		}
 		cm.PlacementTarget = BtnAudioPill;
 		cm.Placement = PlacementMode.Bottom;
@@ -724,106 +638,34 @@ public partial class OverlayWindow : Window
 
 	private void BtnMore_Click(object sender, RoutedEventArgs e)
 	{
-		ContextMenu cm = new ContextMenu
-		{
-			Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)),
-			BorderBrush = new SolidColorBrush(Color.FromArgb(64, 255, 255, 255)),
-			Foreground = Brushes.White
-		};
-		MenuItem AddItem(string header, Action click)
-		{
-			MenuItem mi = new MenuItem { Header = header, Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)) };
-			mi.Click += (_, _) => click();
-			cm.Items.Add(mi);
-			return mi;
-		}
-		AddItem((_cfg.ShowOriginal ? "●  " : "    ") + Loc.Get("chk_show_orig"), () =>
-		{
-			_cfg.ShowOriginal = !_cfg.ShowOriginal;
-			_cfg.Save();
-			ApplyVisualSettings();
-		});
-		AddItem((!_cfg.OriginalOnTop ? "●  " : "    ") + Loc.Get("lbl_line_order"), () =>
-		{
-			_cfg.OriginalOnTop = !_cfg.OriginalOnTop;
-			_cfg.Save();
-			ApplyVisualSettings();
-		});
+		ContextMenu cm = new();
+		void AddItem(string header, Action click) => cm.Items.Add(MakeMenuItem(header, click));
+
+		AddItem((_cfg.ShowOriginal ? "●  " : "    ") + Loc.Get("chk_show_orig"), () => { _cfg.ShowOriginal = !_cfg.ShowOriginal; _cfg.Save(); ApplyVisualSettings(); });
+		AddItem((!_cfg.OriginalOnTop ? "●  " : "    ") + Loc.Get("lbl_line_order"), () => { _cfg.OriginalOnTop = !_cfg.OriginalOnTop; _cfg.Save(); ApplyVisualSettings(); });
 		AddItem("    " + Loc.Get("tip_font_up") + " (A+)", () => BtnFontUp_Click(sender, e));
 		AddItem("    " + Loc.Get("tip_font_down") + " (A-)", () => BtnFontDown_Click(sender, e));
 		cm.Items.Add(new Separator());
-		MenuItem themeMenu = new MenuItem
+
+		MenuItem themeMenu = MakeMenuItem("    " + Loc.Get("lbl_theme_preset"));
+		foreach (var (id, key) in new[] { ("Glass", "theme_glass"), ("Dark", "theme_dark"), ("White", "theme_white") })
 		{
-			Header = "    " + Loc.Get("lbl_theme_preset"),
-			Foreground = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
-			Background = new SolidColorBrush(Color.FromRgb(10, 12, 16))
-		};
-		foreach (var (id, key) in new[] { ("Carbon", "theme_carbon"), ("CinemaGlass", "theme_cinema"), ("HighContrast", "theme_contrast"), ("Frost", "theme_frost") })
-		{
-			bool active = _cfg.ThemePreset == id;
-			MenuItem t = new MenuItem
-			{
-				Header = (active ? "●  " : "    ") + Loc.Get(key),
-				Foreground = active ? new SolidColorBrush(Color.FromRgb(56, 189, 248)) : Brushes.White,
-				Background = new SolidColorBrush(Color.FromRgb(14, 17, 23))
-			};
-			t.Click += (_, _) => { _cfg.ThemePreset = id; _cfg.Save(); ApplyVisualSettings(); };
-			themeMenu.Items.Add(t);
+			bool active = ThemePalette.Normalize(_cfg.ThemePreset) == id;
+			themeMenu.Items.Add(MakeMenuItem((active ? "●  " : "    ") + Loc.Get(key), () => { _cfg.ThemePreset = id; _cfg.Save(); ApplyVisualSettings(); }, accent: active));
 		}
 		cm.Items.Add(themeMenu);
-		MenuItem presetMenu = new MenuItem
-		{
-			Header = "    " + Loc.Get("preset_menu"),
-			Foreground = new SolidColorBrush(Color.FromRgb(163, 230, 53)),
-			Background = new SolidColorBrush(Color.FromRgb(10, 12, 16))
-		};
-		MenuItem MakePreset(string key, Action apply)
-		{
-			MenuItem p = new MenuItem { Header = "    " + Loc.Get(key), Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)) };
-			p.Click += (_, _) => { apply(); _cfg.Save(); ApplyVisualSettings(); StartPipeline(); };
-			return p;
-		}
-		presetMenu.Items.Add(MakePreset("preset_gaming", () =>
-		{
-			_cfg.DisplayMode = "Clean"; _cfg.ThemePreset = "CinemaGlass"; _cfg.FocusVocals = true;
-			_cfg.IncludeMic = false; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true;
-		}));
-		presetMenu.Items.Add(MakePreset("preset_media", () =>
-		{
-			_cfg.DisplayMode = "Compact"; _cfg.ThemePreset = "Carbon"; _cfg.FocusVocals = false;
-			_cfg.IncludeMic = false; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true;
-		}));
-		presetMenu.Items.Add(MakePreset("preset_meeting", () =>
-		{
-			_cfg.DisplayMode = "Feed"; _cfg.ThemePreset = "Carbon"; _cfg.FocusVocals = false;
-			_cfg.IncludeMic = true; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true;
-			if (!_isHistoryOpen) BtnToggleHistory_Click(this, new RoutedEventArgs());
-		}));
+
+		MenuItem presetMenu = MakeMenuItem("    " + Loc.Get("preset_menu"));
+		MenuItem MakePreset(string key, Action apply) => MakeMenuItem("    " + Loc.Get(key), () => { apply(); _cfg.Save(); ApplyVisualSettings(); StartPipeline(); });
+		presetMenu.Items.Add(MakePreset("preset_gaming", () => { _cfg.DisplayMode = "Clean"; _cfg.ThemePreset = "Glass"; _cfg.FocusVocals = true; _cfg.IncludeMic = false; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true; }));
+		presetMenu.Items.Add(MakePreset("preset_media", () => { _cfg.DisplayMode = "Compact"; _cfg.ThemePreset = "Glass"; _cfg.FocusVocals = false; _cfg.IncludeMic = false; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true; }));
+		presetMenu.Items.Add(MakePreset("preset_meeting", () => { _cfg.DisplayMode = "Feed"; _cfg.ThemePreset = "Dark"; _cfg.FocusVocals = false; _cfg.IncludeMic = true; _cfg.EnableGlassBlur = true; _cfg.EnableSentenceStitching = true; if (!_isHistoryOpen) BtnToggleHistory_Click(this, new RoutedEventArgs()); }));
 		cm.Items.Add(presetMenu);
-		AddItem((_cfg.CleanNoBox ? "●  " : "    ") + Loc.Get("chk_clean_nobox"), () =>
-		{
-			_cfg.CleanNoBox = !_cfg.CleanNoBox;
-			_cfg.Save();
-			ApplyVisualSettings();
-		});
-		AddItem((_cfg.HideFromCapture ? "●  " : "    ") + Loc.Get("chk_hide_capture"), () =>
-		{
-			_cfg.HideFromCapture = !_cfg.HideFromCapture;
-			_cfg.Save();
-			Win32Helper.SetCaptureExcluded(this, _cfg.HideFromCapture);
-			ShowBriefToast(Loc.Get(_cfg.HideFromCapture ? "toast_capture_hidden" : "toast_capture_visible"));
-		});
-		AddItem((_cfg.EnableGlassBlur ? "●  " : "    ") + Loc.Get("lbl_glass_blur"), () =>
-		{
-			_cfg.EnableGlassBlur = !_cfg.EnableGlassBlur;
-			_cfg.Save();
-			ApplyVisualSettings();
-		});
-		AddItem((_cfg.EnableSentenceStitching ? "●  " : "    ") + Loc.Get("lbl_sentence_stitch"), () =>
-		{
-			_cfg.EnableSentenceStitching = !_cfg.EnableSentenceStitching;
-			_cfg.Save();
-		});
+
+		AddItem((_cfg.CleanNoBox ? "●  " : "    ") + Loc.Get("chk_clean_nobox"), () => { _cfg.CleanNoBox = !_cfg.CleanNoBox; _cfg.Save(); ApplyVisualSettings(); });
+		AddItem((_cfg.HideFromCapture ? "●  " : "    ") + Loc.Get("chk_hide_capture"), () => { _cfg.HideFromCapture = !_cfg.HideFromCapture; _cfg.Save(); Win32Helper.SetCaptureExcluded(this, _cfg.HideFromCapture); ShowBriefToast(Loc.Get(_cfg.HideFromCapture ? "toast_capture_hidden" : "toast_capture_visible")); });
+		AddItem((_cfg.EnableGlassBlur ? "●  " : "    ") + Loc.Get("lbl_glass_blur"), () => { _cfg.EnableGlassBlur = !_cfg.EnableGlassBlur; _cfg.Save(); ApplyVisualSettings(); });
+		AddItem((_cfg.EnableSentenceStitching ? "●  " : "    ") + Loc.Get("lbl_sentence_stitch"), () => { _cfg.EnableSentenceStitching = !_cfg.EnableSentenceStitching; _cfg.Save(); });
 		cm.Items.Add(new Separator());
 		AddItem("    " + Loc.Get("tip_settings"), () => BtnSettings_Click(this, new RoutedEventArgs()));
 		AddItem("    " + Loc.Get("tip_minimize"), () => Hide());
@@ -1839,19 +1681,8 @@ public partial class OverlayWindow : Window
 	{
 		if (_isLocked || sender is not FrameworkElement fe || fe.DataContext is not HistoryRow row) return;
 		e.Handled = true;
-		ContextMenu cm = new ContextMenu
-		{
-			Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)),
-			BorderBrush = new SolidColorBrush(Color.FromArgb(64, 255, 255, 255)),
-			Foreground = Brushes.White
-		};
-		void Add(string label, string text)
-		{
-			if (string.IsNullOrWhiteSpace(text)) return;
-			MenuItem mi = new MenuItem { Header = label, Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)) };
-			mi.Click += (_, _) => CopyTextWithToast(text);
-			cm.Items.Add(mi);
-		}
+		ContextMenu cm = new();
+		void Add(string label, string text) { if (!string.IsNullOrWhiteSpace(text)) cm.Items.Add(MakeMenuItem(label, () => CopyTextWithToast(text))); }
 		Add(Loc.Get("copy_tr"), row.TranslatedText);
 		Add(Loc.Get("copy_orig"), row.OriginalText);
 		Add(Loc.Get("copy_both"), $"{row.OriginalText}\n{row.TranslatedText}".Trim());
@@ -1871,7 +1702,7 @@ public partial class OverlayWindow : Window
 		if (_isCompactCollapsed) SetCompactCollapsed(false, animate: true);
 		if (_cfg.DisplayMode == "Clean")
 		{
-			HeaderChrome.Background = CleanHoverBarBrush;
+			HeaderChrome.Background = ThemePalette.IsLight(_cfg.ThemePreset) ? ThemePalette.Solid(244, 250, 248, 245) : CleanHoverBarBrush;
 			ResizeGrip.Visibility = Visibility.Visible;
 		}
 		AnimateHeaderOpacity(1.0);

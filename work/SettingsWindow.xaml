@@ -11,8 +11,8 @@
         TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Grayscale"
         FontFamily="Segoe UI">
   <!-- SweetVoice v1.1 Liquid Glass Studio Settings -->
-  <Border Name="WindowShell" Margin="1" CornerRadius="18" Background="{StaticResource WindowBodyBrush}"
-          BorderBrush="{StaticResource WindowOuterRimBrush}" BorderThickness="1" ClipToBounds="True" RenderTransformOrigin="0.5,0.5">
+  <Border Name="WindowShell" Margin="1" CornerRadius="18" Background="{DynamicResource WindowBodyBrush}"
+          BorderBrush="{DynamicResource WindowOuterRimBrush}" BorderThickness="1" ClipToBounds="True" RenderTransformOrigin="0.5,0.5">
     <Border.RenderTransform>
       <TransformGroup>
         <ScaleTransform x:Name="WindowScale" ScaleX="1" ScaleY="1" />
@@ -26,19 +26,11 @@
       </Grid.ColumnDefinitions>
 
       <!-- Subtle Top Ambient Glass Sheen Across Whole Window -->
-      <Border Grid.ColumnSpan="2" Height="110" VerticalAlignment="Top" IsHitTestVisible="False" Panel.ZIndex="0">
-        <Border.Background>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#0DFFFFFF" Offset="0" />
-            <GradientStop Color="#04FFFFFF" Offset="0.45" />
-            <GradientStop Color="#00FFFFFF" Offset="1" />
-          </LinearGradientBrush>
-        </Border.Background>
-      </Border>
-      <Border Grid.ColumnSpan="2" Height="1" VerticalAlignment="Top" Margin="32,0" Background="{StaticResource TopSpecularHighlightBrush}" IsHitTestVisible="False" Panel.ZIndex="10" />
+      <Border Grid.ColumnSpan="2" Height="110" VerticalAlignment="Top" IsHitTestVisible="False" Panel.ZIndex="0" Background="{DynamicResource GlassSheenBrush}" />
+      <Border Grid.ColumnSpan="2" Height="1" VerticalAlignment="Top" Margin="32,0" Background="{DynamicResource TopSpecularHighlightBrush}" IsHitTestVisible="False" Panel.ZIndex="10" />
 
       <!-- LEFT VIBRANCY SIDEBAR -->
-      <Border Grid.Column="0" Background="{StaticResource SidebarGlassBrush}" CornerRadius="17,0,0,17" BorderBrush="#14FFFFFF" BorderThickness="0,0,1,0">
+      <Border Grid.Column="0" Background="{DynamicResource SidebarGlassBrush}" CornerRadius="17,0,0,17" BorderBrush="{DynamicResource HairlineSubtleBrush}" BorderThickness="0,0,1,0">
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -56,7 +48,7 @@
               <Button Name="BtnMinDot" Style="{StaticResource WindowControlDot}" Background="#FEBC2E" Margin="0,0,8,0" ToolTip="Minimize" Click="BtnMinDot_Click">
                 <Path Data="M2,4 L6,4" Stroke="#5C3B00" StrokeThickness="1.3" StrokeStartLineCap="Round" Width="8" Height="8" />
               </Button>
-              <Border Width="12" Height="12" CornerRadius="6" Background="#24FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="0.5" />
+              <Border Width="12" Height="12" CornerRadius="6" Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="0.5" />
             </StackPanel>
           </Grid>
 
@@ -66,17 +58,17 @@
               <Image Name="BrandLogoImg" Width="38" Height="38" Margin="0,0,10,0"
                      RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
               <StackPanel VerticalAlignment="Center">
-                <TextBlock Name="TxtHeaderTitle" Text="SweetVoice" Foreground="#F8FAFC" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Name="TxtHeaderSub" Text="v1.1.0 · Local AI" Foreground="#7D889D" FontSize="10.5" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
+                <TextBlock Name="TxtHeaderTitle" Text="SweetVoice" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Name="TxtHeaderSub" Text="v1.1.0 · Local AI" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
               </StackPanel>
             </StackPanel>
           </Grid>
 
-          <!-- Sidebar Navigation Tabs with Harmonized Monochrome Obsidian Glass Tiles -->
+          <!-- Sidebar Navigation Tabs -->
           <StackPanel Grid.Row="2" Margin="0,2,0,0">
             <RadioButton Name="NavAudio" GroupName="SettingsNav" Style="{StaticResource NavTabRadio}" IsChecked="True" Checked="NavTab_Changed">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource ObsidianTileBrush}" BorderBrush="#28FFFFFF" BorderThickness="0.75" Margin="0,0,10,0">
+                <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource ObsidianTileBrush}" BorderBrush="{DynamicResource ObsidianTileBorderBrush}" BorderThickness="0.75" Margin="0,0,10,0">
                   <Canvas Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Line X1="3.0" Y1="5.2" X2="3.0" Y2="8.8" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                     <Line X1="7.0" Y1="2.4" X2="7.0" Y2="11.6" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
@@ -88,7 +80,7 @@
             </RadioButton>
             <RadioButton Name="NavAppearance" GroupName="SettingsNav" Style="{StaticResource NavTabRadio}" Checked="NavTab_Changed">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource ObsidianTileBrush}" BorderBrush="#28FFFFFF" BorderThickness="0.75" Margin="0,0,10,0">
+                <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource ObsidianTileBrush}" BorderBrush="{DynamicResource ObsidianTileBorderBrush}" BorderThickness="0.75" Margin="0,0,10,0">
                   <Canvas Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Ellipse Canvas.Left="2.2" Canvas.Top="2.2" Width="9.6" Height="9.6" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.3" />
                     <Path Data="M7,2.2 A4.8,4.8 0 0 1 7,11.8 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
@@ -99,7 +91,7 @@
             </RadioButton>
             <RadioButton Name="NavEngines" GroupName="SettingsNav" Style="{StaticResource NavTabRadio}" Checked="NavTab_Changed">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource ObsidianTileBrush}" BorderBrush="#28FFFFFF" BorderThickness="0.75" Margin="0,0,10,0">
+                <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource ObsidianTileBrush}" BorderBrush="{DynamicResource ObsidianTileBorderBrush}" BorderThickness="0.75" Margin="0,0,10,0">
                   <Canvas Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Rectangle Canvas.Left="3.5" Canvas.Top="3.5" Width="7" Height="7" RadiusX="1.4" RadiusY="1.4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.25" />
                     <Rectangle Canvas.Left="5.6" Canvas.Top="5.6" Width="2.8" Height="2.8" RadiusX="0.5" RadiusY="0.5" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
@@ -118,7 +110,7 @@
             </RadioButton>
             <RadioButton Name="NavVocab" GroupName="SettingsNav" Style="{StaticResource NavTabRadio}" Checked="NavTab_Changed">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource ObsidianTileBrush}" BorderBrush="#28FFFFFF" BorderThickness="0.75" Margin="0,0,10,0">
+                <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource ObsidianTileBrush}" BorderBrush="{DynamicResource ObsidianTileBorderBrush}" BorderThickness="0.75" Margin="0,0,10,0">
                   <Path Data="M2.5,2.5 L6.2,2.5 C6.8,2.5 7,2.9 7,3.5 L7,11.5 C6.5,11 5.8,10.7 5,10.7 L2.5,10.7 Z M11.5,2.5 L7.8,2.5 C7.2,2.5 7,2.9 7,3.5 L7,11.5 C7.5,11 8.2,10.7 9,10.7 L11.5,10.7 Z" Fill="#00FFFFFF" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.2" StrokeLineJoin="Round" Width="12.5" Height="12.5" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <TextBlock Name="TxtNavVocab" Text="Vocabulary" VerticalAlignment="Center" />
@@ -128,74 +120,72 @@
 
           <!-- Sidebar Footer: Divider + Updates + Interactive Shortcuts + UI Language -->
           <StackPanel Grid.Row="3" Margin="12,0,12,16">
-            <Border Height="1" Background="#12FFFFFF" Margin="2,0,2,12" />
+            <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" Margin="2,0,2,12" />
             <Button Name="BtnCheckUpdates" Style="{StaticResource MonoSecondaryButton}" Height="30" Padding="8,0" FontSize="11.5" Click="BtnCheckUpdates_Click" />
-            <TextBlock Name="TxtCheckStatus" Foreground="#9CA6B8" Margin="0,4,0,8" FontSize="10.5" TextAlignment="Center" TextWrapping="Wrap" />
+            <TextBlock Name="TxtCheckStatus" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,8" FontSize="10.5" TextAlignment="Center" TextWrapping="Wrap" />
 
             <ToggleButton Name="BtnShortcuts" Height="30" Margin="0,0,0,10" Cursor="Hand" FocusVisualStyle="{x:Null}" Click="BtnShortcuts_Click">
               <ToggleButton.Template>
                 <ControlTemplate TargetType="{x:Type ToggleButton}">
-                  <Border Name="Bd" Background="#10FFFFFF" BorderBrush="#20FFFFFF" BorderThickness="1" CornerRadius="8" Padding="10,0">
-                    <Grid>
-                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
-                        <Path Data="M1.5,3.5 L12.5,3.5 L12.5,10.5 L1.5,10.5 Z M3.8,6 L5.2,6 M6.5,6 L7.9,6 M9.2,6 L10.6,6 M4.5,8.4 L9.5,8.4" Stroke="#B8C2D4" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="11" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center" />
-                        <TextBlock Name="LblShortcutsBtn" Text="{TemplateBinding Content}" Foreground="#DCE3EF" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </Grid>
+                  <Border Name="Bd" Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                      <Path Data="M1.5,3.5 L12.5,3.5 L12.5,10.5 L1.5,10.5 Z M3.8,6 L5.2,6 M6.5,6 L7.9,6 M9.2,6 L10.6,6 M4.5,8.4 L9.5,8.4" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="11" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center" />
+                      <TextBlock Name="LblShortcutsBtn" Text="{TemplateBinding Content}" Foreground="{DynamicResource TextBodyBrush}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
+                    </StackPanel>
                   </Border>
                   <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                      <Setter TargetName="Bd" Property="Background" Value="#1CFFFFFF" />
-                      <Setter TargetName="Bd" Property="BorderBrush" Value="#36FFFFFF" />
+                      <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                      <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ControlHoverBorderBrush}" />
                     </Trigger>
                     <Trigger Property="IsChecked" Value="True">
-                      <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF" />
-                      <Setter TargetName="Bd" Property="BorderBrush" Value="#48FFFFFF" />
+                      <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlPressedBgBrush}" />
+                      <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ControlHoverBorderBrush}" />
                     </Trigger>
                   </ControlTemplate.Triggers>
                 </ControlTemplate>
               </ToggleButton.Template>
             </ToggleButton>
 
-            <!-- Interactive Shortcuts Glass Popover -->
+            <!-- Interactive Shortcuts Popover -->
             <Popup Name="ShortcutsPopup" StaysOpen="False" PlacementTarget="{Binding ElementName=BtnShortcuts}" Placement="Top" VerticalOffset="-8" AllowsTransparency="True" PopupAnimation="Fade" Closed="ShortcutsPopup_Closed">
-              <Border Width="228" Background="#FA090C12" BorderBrush="#32FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12">
+              <Border Width="228" Background="{DynamicResource PopupBgBrush}" BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14,12">
                 <StackPanel>
                   <TextBlock Name="TxtShortcutsTitle" Text="KEYBOARD SHORTCUTS" Style="{StaticResource EyebrowLabel}" Margin="0,0,0,8" />
                   <Grid Margin="0,0,0,6">
-                    <TextBlock Name="TxtHkHide" Text="Hide" Foreground="#DCE3EF" FontSize="11.5" VerticalAlignment="Center" />
-                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="F8" Foreground="#F4F6FA" FontSize="10" FontWeight="SemiBold" /></Border>
+                    <TextBlock Name="TxtHkHide" Text="Hide" Foreground="{DynamicResource TextBodyBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="F8" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10" FontWeight="SemiBold" /></Border>
                   </Grid>
                   <Grid Margin="0,0,0,6">
-                    <TextBlock Name="TxtHkPause" Text="Pause" Foreground="#DCE3EF" FontSize="11.5" VerticalAlignment="Center" />
-                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="F9" Foreground="#F4F6FA" FontSize="10" FontWeight="SemiBold" /></Border>
+                    <TextBlock Name="TxtHkPause" Text="Pause" Foreground="{DynamicResource TextBodyBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="F9" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10" FontWeight="SemiBold" /></Border>
                   </Grid>
                   <Grid Margin="0,0,0,6">
-                    <TextBlock Name="TxtHkLock" Text="Lock" Foreground="#DCE3EF" FontSize="11.5" VerticalAlignment="Center" />
-                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="F10" Foreground="#F4F6FA" FontSize="10" FontWeight="SemiBold" /></Border>
+                    <TextBlock Name="TxtHkLock" Text="Lock" Foreground="{DynamicResource TextBodyBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="F10" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10" FontWeight="SemiBold" /></Border>
                   </Grid>
-                  <Border Height="1" Background="#12FFFFFF" Margin="0,2,0,6" />
+                  <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" Margin="0,2,0,6" />
                   <Grid Margin="0,0,0,6">
-                    <TextBlock Name="TxtHkReply" Text="Reply" Foreground="#DCE3EF" FontSize="11.5" VerticalAlignment="Center" />
-                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="Alt+R" Foreground="#F4F6FA" FontSize="10" FontWeight="SemiBold" /></Border>
-                  </Grid>
-                  <Grid Margin="0,0,0,6">
-                    <TextBlock Name="TxtHkCopy" Text="Copy" Foreground="#DCE3EF" FontSize="11.5" VerticalAlignment="Center" />
-                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="Alt+C" Foreground="#F4F6FA" FontSize="10" FontWeight="SemiBold" /></Border>
+                    <TextBlock Name="TxtHkReply" Text="Reply" Foreground="{DynamicResource TextBodyBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="Alt+R" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10" FontWeight="SemiBold" /></Border>
                   </Grid>
                   <Grid Margin="0,0,0,6">
-                    <TextBlock Name="TxtHkBrief" Text="Brief" Foreground="#DCE3EF" FontSize="11.5" VerticalAlignment="Center" />
-                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="Alt+S" Foreground="#F4F6FA" FontSize="10" FontWeight="SemiBold" /></Border>
+                    <TextBlock Name="TxtHkCopy" Text="Copy" Foreground="{DynamicResource TextBodyBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="Alt+C" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10" FontWeight="SemiBold" /></Border>
+                  </Grid>
+                  <Grid Margin="0,0,0,6">
+                    <TextBlock Name="TxtHkBrief" Text="Brief" Foreground="{DynamicResource TextBodyBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="Alt+S" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10" FontWeight="SemiBold" /></Border>
                   </Grid>
                   <Grid>
-                    <TextBlock Name="TxtHkSpeak" Text="Speak" Foreground="#DCE3EF" FontSize="11.5" VerticalAlignment="Center" />
-                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="Alt+T" Foreground="#F4F6FA" FontSize="10" FontWeight="SemiBold" /></Border>
+                    <TextBlock Name="TxtHkSpeak" Text="Speak" Foreground="{DynamicResource TextBodyBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource KeycapBadge}" HorizontalAlignment="Right" Margin="0"><TextBlock Text="Alt+T" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10" FontWeight="SemiBold" /></Border>
                   </Grid>
                 </StackPanel>
               </Border>
             </Popup>
 
-            <Border Background="#090C12" BorderBrush="#1CFFFFFF" BorderThickness="1" CornerRadius="9" Padding="3">
+            <Border Background="{DynamicResource InsetWellBrush}" BorderBrush="{DynamicResource InsetWellBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="3">
               <UniformGrid Columns="3">
                 <RadioButton Name="RbUiEn" Content="EN" GroupName="UiLang" Style="{StaticResource MonoSegmentRadio}" Height="24" FontSize="10.5" Checked="UiLang_Changed" />
                 <RadioButton Name="RbUiTr" Content="TR" GroupName="UiLang" Style="{StaticResource MonoSegmentRadio}" Height="24" FontSize="10.5" Checked="UiLang_Changed" />
@@ -219,23 +209,23 @@
         <!-- Editorial Page Header (draggable, single clean purpose) -->
         <Grid Grid.Row="0" Background="#00FFFFFF" MouseLeftButtonDown="Header_MouseLeftButtonDown" Margin="24,4,24,0">
           <StackPanel VerticalAlignment="Center">
-            <TextBlock Name="TxtPageTitle" Text="Live &amp; Audio" Foreground="#F8FAFC" FontSize="19" FontWeight="SemiBold" />
-            <TextBlock Name="TxtPageSub" Text="Languages, capture routing and voice processing" Foreground="#7E899E" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+            <TextBlock Name="TxtPageTitle" Text="Live &amp; Audio" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="19" FontWeight="SemiBold" />
+            <TextBlock Name="TxtPageSub" Text="Languages, capture routing and voice processing" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
           </StackPanel>
-          <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="9" Padding="8,3.5" Background="#10FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1">
-            <TextBlock Name="TxtVersionChip" Text="v1.1.0" Foreground="#A4B0C4" FontSize="10" FontWeight="SemiBold" />
+          <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="9" Padding="8,3.5" Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
+            <TextBlock Name="TxtVersionChip" Text="v1.1.0" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" FontWeight="SemiBold" />
           </Border>
         </Grid>
 
         <!-- Update Banner -->
         <Border Name="UpdateBanner" Grid.Row="1" Margin="24,0,24,8" Padding="12,8" CornerRadius="10"
-                Background="#18FFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1" Visibility="Collapsed">
+                Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" Visibility="Collapsed">
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Name="TxtUpdateMsg" Foreground="#F4F6FA" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock Name="TxtUpdateMsg" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
             <Button Name="BtnUpdateNow" Grid.Column="1" Content="Update" Style="{StaticResource AccentPrimaryButton}" Height="26" Padding="12,0" FontSize="11" Click="BtnUpdateNow_Click" />
           </Grid>
         </Border>
@@ -254,39 +244,39 @@
                   <Button Name="BtnQsGaming" Style="{StaticResource QuickStartCard}" Margin="0,0,8,0" Click="BtnQuickStart_Click" Tag="gaming">
                     <Grid>
                       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8.5" Background="{StaticResource ObsidianTileBrush}" BorderBrush="#26FFFFFF" BorderThickness="1" Margin="0,0,9,0">
+                      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8.5" Background="{DynamicResource ObsidianTileBrush}" BorderBrush="{DynamicResource ObsidianTileBorderBrush}" BorderThickness="1" Margin="0,0,9,0">
                         <Path Data="M2.5,7.5 C2.5,5 4.2,3.5 6.4,3.5 L9.6,3.5 C11.8,3.5 13.5,5 13.5,7.5 C13.5,10 12.1,11.5 10.2,11.5 L9,9.8 L7,9.8 L5.8,11.5 C3.9,11.5 2.5,10 2.5,7.5 Z M5.2,7 L7.2,7 M6.2,6 L6.2,8 M10.2,6.4 A0.5,0.5 0 1 0 10.2,6.41 M11.5,7.7 A0.5,0.5 0 1 0 11.5,7.71"
-                              Stroke="#E6ECF5" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              Stroke="{DynamicResource TextBodyBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                       </Border>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Name="TxtQsGamingTitle" Text="Gaming / Chat" Foreground="#F4F6FA" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Name="TxtQsGamingSub" Text="Clean · Vocal Focus" Foreground="#8994A8" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                        <TextBlock Name="TxtQsGamingTitle" Text="Gaming / Chat" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="TxtQsGamingSub" Text="Clean · Vocal Focus" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
                       </StackPanel>
                     </Grid>
                   </Button>
                   <Button Name="BtnQsMedia" Style="{StaticResource QuickStartCard}" Margin="0,0,8,0" Click="BtnQuickStart_Click" Tag="media">
                     <Grid>
                       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8.5" Background="{StaticResource ObsidianTileBrush}" BorderBrush="#26FFFFFF" BorderThickness="1" Margin="0,0,9,0">
+                      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8.5" Background="{DynamicResource ObsidianTileBrush}" BorderBrush="{DynamicResource ObsidianTileBorderBrush}" BorderThickness="1" Margin="0,0,9,0">
                         <Path Data="M2,3.5 L14,3.5 L14,11.5 L2,11.5 Z M6.5,5.5 L10.2,7.5 L6.5,9.5 Z"
-                              Stroke="#E6ECF5" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              Stroke="{DynamicResource TextBodyBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                       </Border>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Name="TxtQsMediaTitle" Text="Video / Media" Foreground="#F4F6FA" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Name="TxtQsMediaSub" Text="Compact · Glass" Foreground="#8994A8" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                        <TextBlock Name="TxtQsMediaTitle" Text="Video / Media" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="TxtQsMediaSub" Text="Compact · Glass" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
                       </StackPanel>
                     </Grid>
                   </Button>
                   <Button Name="BtnQsMeeting" Style="{StaticResource QuickStartCard}" Click="BtnQuickStart_Click" Tag="meeting">
                     <Grid>
                       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8.5" Background="{StaticResource ObsidianTileBrush}" BorderBrush="#26FFFFFF" BorderThickness="1" Margin="0,0,9,0">
+                      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8.5" Background="{DynamicResource ObsidianTileBrush}" BorderBrush="{DynamicResource ObsidianTileBorderBrush}" BorderThickness="1" Margin="0,0,9,0">
                         <Path Data="M5.5,6.2 A2.1,2.1 0 1 0 5.5,2 A2.1,2.1 0 1 0 5.5,6.2 M1.8,11.5 C2.2,9.2 3.8,8.3 5.5,8.3 C7.2,8.3 8.8,9.2 9.2,11.5 M10.5,5.8 A1.6,1.6 0 1 0 10.5,2.6 M11,8.3 C12.2,8.6 13.1,9.5 13.4,11.2"
-                              Stroke="#E6ECF5" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              Stroke="{DynamicResource TextBodyBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                       </Border>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Name="TxtQsMeetingTitle" Text="Meeting / Call" Foreground="#F4F6FA" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Name="TxtQsMeetingSub" Text="Feed · Dual-Mic" Foreground="#8994A8" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                        <TextBlock Name="TxtQsMeetingTitle" Text="Meeting / Call" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="TxtQsMeetingSub" Text="Feed · Dual-Mic" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
                       </StackPanel>
                     </Grid>
                   </Button>
@@ -313,12 +303,12 @@
                         <ComboBox Name="CmbTarget" Style="{StaticResource MonoComboBox}" />
                       </StackPanel>
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" Margin="0,2,0,4" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" Margin="0,2,0,4" />
                     <Grid Height="32" Name="AllowEnMixRow">
-                      <TextBlock Name="TxtUniversalEnNote" Text="Also recognize English words (+EN)" Foreground="#E4EAF5" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="TxtUniversalEnNote" Text="Also recognize English words (+EN)" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkAllowEnMix" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" Margin="0,4,0,8" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" Margin="0,4,0,8" />
                     <TextBlock Name="LblCustomNames" Text="CUSTOM NAMES &amp; TERMS" Style="{StaticResource EyebrowLabel}" />
                     <TextBox Name="TxtCustomNames" Style="{StaticResource MonoTextBox}" Height="31" />
                   </StackPanel>
@@ -335,7 +325,7 @@
                         <ColumnDefinition Width="33" />
                       </Grid.ColumnDefinitions>
                       <ComboBox Name="CmbAudio" Grid.Column="0" Style="{StaticResource MonoComboBox}" />
-                      <Button Name="BtnRefreshAudio" Grid.Column="2" Height="33" Width="33" Style="{StaticResource GlassIconButton}" Background="#080A10" BorderBrush="#20FFFFFF" ToolTip="Refresh audio sources" Click="BtnRefreshAudio_Click">
+                      <Button Name="BtnRefreshAudio" Grid.Column="2" Height="33" Width="33" Style="{StaticResource GlassIconButton}" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" ToolTip="Refresh audio sources" Click="BtnRefreshAudio_Click">
                         <Path Data="M11.8,6 A4.8,4.8 0 1 1 10.2,2.4 M11.8,2 L11.8,6 L7.8,6" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                       </Button>
                     </Grid>
@@ -344,24 +334,24 @@
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="*" />
                       </Grid.ColumnDefinitions>
-                      <Border Height="4.5" VerticalAlignment="Center" CornerRadius="2.25" Background="#1E2534">
-                        <Border Name="SignalFill" HorizontalAlignment="Left" Background="#30D158" CornerRadius="2.25" Width="0" />
+                      <Border Height="4.5" VerticalAlignment="Center" CornerRadius="2.25" Background="{DynamicResource SliderTrackBrush}">
+                        <Border Name="SignalFill" HorizontalAlignment="Left" Background="#26B964" CornerRadius="2.25" Width="0" />
                       </Border>
-                      <TextBlock Name="SignalLabel" Grid.Column="1" Foreground="#8C97AC" FontSize="10.8" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      <TextBlock Name="SignalLabel" Grid.Column="1" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10.8" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" Margin="0,2" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" Margin="0,2" />
                     <Grid Height="32" Name="DualMicRow">
-                      <TextBlock Name="LblDualMic" Text="Also capture my microphone (two-way conversation)" Foreground="#E4EAF5" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblDualMic" Text="Also capture my microphone (two-way conversation)" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkDualMic" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="32" Name="FocusRow">
-                      <TextBlock Name="LblFocus" Foreground="#D4DCEB" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblFocus" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkFocus" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="32" Name="WhisperRow">
-                      <TextBlock Name="LblWhisper" Foreground="#D4DCEB" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblWhisper" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkWhisper" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
                   </StackPanel>
@@ -378,9 +368,9 @@
                       <TextBlock Name="LblTtsOut" Text="VOICE REPLY OUTPUT (TTS)" Style="{StaticResource EyebrowLabel}" VerticalAlignment="Center" Margin="2,0,14,0" />
                       <ComboBox Name="CmbTtsOutput" Grid.Column="1" Style="{StaticResource MonoComboBox}" Height="30" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" Margin="0,8,0,2" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" Margin="0,8,0,2" />
                     <Grid Height="30" Name="AutoSpeakRow">
-                      <TextBlock Name="LblAutoSpeak" Text="Auto-speak translated replies" Foreground="#D4DCEB" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblAutoSpeak" Text="Auto-speak translated replies" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkAutoSpeak" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
                   </StackPanel>
@@ -426,13 +416,12 @@
 
                 <Border Style="{StaticResource SettingsGroupCard}" Padding="14,8" Margin="0,0,0,8">
                   <StackPanel>
-                    <TextBlock Name="LblThemePreset" Text="THEME PRESET" Style="{StaticResource EyebrowLabel}" />
-                    <Border Background="#080A10" BorderBrush="#1CFFFFFF" BorderThickness="1" CornerRadius="9" Padding="3" Margin="0,0,0,8">
-                      <UniformGrid Columns="4">
-                        <RadioButton Name="RbThemeCarbon" Content="Carbon" GroupName="ThemePreset" Style="{StaticResource MonoSegmentRadio}" Checked="AppearancePreview_Changed" />
-                        <RadioButton Name="RbThemeCinema" Content="Cinema Glass" GroupName="ThemePreset" Style="{StaticResource MonoSegmentRadio}" Checked="AppearancePreview_Changed" />
-                        <RadioButton Name="RbThemeContrast" Content="High Contrast" GroupName="ThemePreset" Style="{StaticResource MonoSegmentRadio}" Checked="AppearancePreview_Changed" />
-                        <RadioButton Name="RbThemeFrost" Content="Frost" GroupName="ThemePreset" Style="{StaticResource MonoSegmentRadio}" Checked="AppearancePreview_Changed" />
+                    <TextBlock Name="LblThemePreset" Text="THEME" Style="{StaticResource EyebrowLabel}" />
+                    <Border Background="{DynamicResource InsetWellBrush}" BorderBrush="{DynamicResource InsetWellBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="3" Margin="0,0,0,8">
+                      <UniformGrid Columns="3">
+                        <RadioButton Name="RbThemeGlass" Content="Glass" GroupName="ThemePreset" Style="{StaticResource MonoSegmentRadio}" Checked="AppearancePreview_Changed" />
+                        <RadioButton Name="RbThemeDark" Content="Dark" GroupName="ThemePreset" Style="{StaticResource MonoSegmentRadio}" Checked="AppearancePreview_Changed" />
+                        <RadioButton Name="RbThemeWhite" Content="White" GroupName="ThemePreset" Style="{StaticResource MonoSegmentRadio}" Checked="AppearancePreview_Changed" />
                       </UniformGrid>
                     </Border>
 
@@ -441,65 +430,65 @@
                     <UniformGrid Columns="4" Margin="0,0,0,8">
                       <RadioButton Name="RbModeFeed" GroupName="DisplayMode" Style="{StaticResource SchematicLayoutRadio}" Margin="0,0,6,0" Checked="AppearancePreview_Changed">
                         <StackPanel>
-                          <Border Height="34" CornerRadius="6" Background="#05060A" BorderBrush="#18FFFFFF" BorderThickness="1" Padding="6,4">
+                          <Border Height="34" CornerRadius="6" Background="{DynamicResource SchematicBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" Padding="6,4">
                             <StackPanel VerticalAlignment="Center">
                               <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
-                                <Ellipse Width="3.5" Height="3.5" Fill="#30C870" Margin="0,0,4,0" />
-                                <Border Width="28" Height="3" CornerRadius="1.5" Background="#36FFFFFF" />
+                                <Ellipse Width="3.5" Height="3.5" Fill="#26B964" Margin="0,0,4,0" />
+                                <Border Width="28" Height="3" CornerRadius="1.5" Background="{DynamicResource TextMutedBrush}" Opacity="0.55" />
                               </StackPanel>
                               <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
                                 <Border Width="2" Height="5.5" CornerRadius="1" Background="#38BDF8" Margin="0,0,4,0" />
-                                <Border Width="42" Height="3" CornerRadius="1.5" Background="#50FFFFFF" />
+                                <Border Width="42" Height="3" CornerRadius="1.5" Background="{DynamicResource TextSecondaryBrush}" Opacity="0.65" />
                               </StackPanel>
                               <StackPanel Orientation="Horizontal">
-                                <Border Width="2" Height="5.5" CornerRadius="1" Background="#A3E635" Margin="0,0,4,0" />
-                                <Border Width="52" Height="3.5" CornerRadius="1.5" Background="#D8FFFFFF" />
+                                <Border Width="2" Height="5.5" CornerRadius="1" Background="#26B964" Margin="0,0,4,0" />
+                                <Border Width="52" Height="3.5" CornerRadius="1.5" Background="{DynamicResource TextPrimaryBrush}" Opacity="0.9" />
                               </StackPanel>
                             </StackPanel>
                           </Border>
                           <TextBlock Name="TxtModeFeedTitle" Text="Feed" FontSize="11.5" FontWeight="SemiBold" Margin="1,4,0,0" />
-                          <TextBlock Name="TxtModeFeedDesc" Text="Full live feed" Foreground="#838EA3" FontSize="9.5" TextTrimming="CharacterEllipsis" Margin="1,0,0,0" />
+                          <TextBlock Name="TxtModeFeedDesc" Text="Full live feed" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" TextTrimming="CharacterEllipsis" Margin="1,0,0,0" />
                         </StackPanel>
                       </RadioButton>
 
                       <RadioButton Name="RbModeCinema" GroupName="DisplayMode" Style="{StaticResource SchematicLayoutRadio}" Margin="0,0,6,0" Checked="AppearancePreview_Changed">
                         <StackPanel>
-                          <Border Height="34" CornerRadius="6" Background="#05060A" BorderBrush="#18FFFFFF" BorderThickness="1" Padding="6,4">
+                          <Border Height="34" CornerRadius="6" Background="{DynamicResource SchematicBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" Padding="6,4">
                             <StackPanel VerticalAlignment="Bottom">
-                              <Border Width="40" Height="3" CornerRadius="1.5" Background="#48FFFFFF" HorizontalAlignment="Left" Margin="0,0,0,3.5" />
-                              <Border Width="64" Height="4" CornerRadius="2" Background="#E6FFFFFF" HorizontalAlignment="Left" />
+                              <Border Width="40" Height="3" CornerRadius="1.5" Background="{DynamicResource TextSecondaryBrush}" Opacity="0.65" HorizontalAlignment="Left" Margin="0,0,0,3.5" />
+                              <Border Width="64" Height="4" CornerRadius="2" Background="{DynamicResource TextPrimaryBrush}" Opacity="0.92" HorizontalAlignment="Left" />
                             </StackPanel>
                           </Border>
                           <TextBlock Name="TxtModeCinemaTitle" Text="Cinema" FontSize="11.5" FontWeight="SemiBold" Margin="1,4,0,0" />
-                          <TextBlock Name="TxtModeCinemaDesc" Text="Minimal 2 lines" Foreground="#838EA3" FontSize="9.5" TextTrimming="CharacterEllipsis" Margin="1,0,0,0" />
+                          <TextBlock Name="TxtModeCinemaDesc" Text="Minimal 2 lines" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" TextTrimming="CharacterEllipsis" Margin="1,0,0,0" />
                         </StackPanel>
                       </RadioButton>
 
                       <RadioButton Name="RbModeCompact" GroupName="DisplayMode" Style="{StaticResource SchematicLayoutRadio}" Margin="0,0,6,0" Checked="AppearancePreview_Changed">
                         <StackPanel>
-                          <Border Height="34" CornerRadius="6" Background="#05060A" BorderBrush="#18FFFFFF" BorderThickness="1" Padding="6,4">
-                            <Border Height="14" Width="68" CornerRadius="7" Background="#16FFFFFF" BorderBrush="#36FFFFFF" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="5,0">
+                          <Border Height="34" CornerRadius="6" Background="{DynamicResource SchematicBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" Padding="6,4">
+                            <Border Height="14" Width="68" CornerRadius="7" Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlHoverBorderBrush}" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="5,0">
                               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="4" Height="4" Fill="#30C870" Margin="0,0,5,0" />
-                                <Border Width="28" Height="3" CornerRadius="1.5" Background="#B8FFFFFF" />
+                                <Ellipse Width="4" Height="4" Fill="#26B964" Margin="0,0,5,0" />
+                                <Border Width="28" Height="3" CornerRadius="1.5" Background="{DynamicResource TextPrimaryBrush}" Opacity="0.82" />
                               </StackPanel>
                             </Border>
                           </Border>
                           <TextBlock Name="TxtModeCompactTitle" Text="Compact" FontSize="11.5" FontWeight="SemiBold" Margin="1,4,0,0" />
-                          <TextBlock Name="TxtModeCompactDesc" Text="Shrinking capsule" Foreground="#838EA3" FontSize="9.5" TextTrimming="CharacterEllipsis" Margin="1,0,0,0" />
+                          <TextBlock Name="TxtModeCompactDesc" Text="Shrinking capsule" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" TextTrimming="CharacterEllipsis" Margin="1,0,0,0" />
                         </StackPanel>
                       </RadioButton>
 
                       <RadioButton Name="RbModeClean" GroupName="DisplayMode" Style="{StaticResource SchematicLayoutRadio}" Checked="AppearancePreview_Changed">
                         <StackPanel>
-                          <Border Height="34" CornerRadius="6" Background="#05060A" BorderBrush="#26FFFFFF" BorderThickness="1" Padding="6,4">
+                          <Border Height="34" CornerRadius="6" Background="{DynamicResource SchematicBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" Padding="6,4">
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                              <Border Width="42" Height="3" CornerRadius="1.5" Background="#56FFFFFF" HorizontalAlignment="Center" Margin="0,0,0,3.5" />
-                              <Border Width="62" Height="4" CornerRadius="2" Background="#F0FFFFFF" HorizontalAlignment="Center" />
+                              <Border Width="42" Height="3" CornerRadius="1.5" Background="{DynamicResource TextSecondaryBrush}" Opacity="0.65" HorizontalAlignment="Center" Margin="0,0,0,3.5" />
+                              <Border Width="62" Height="4" CornerRadius="2" Background="{DynamicResource TextPrimaryBrush}" Opacity="0.92" HorizontalAlignment="Center" />
                             </StackPanel>
                           </Border>
                           <TextBlock Name="TxtModeCleanTitle" Text="Clean" FontSize="11.5" FontWeight="SemiBold" Margin="1,4,0,0" />
-                          <TextBlock Name="TxtModeCleanDesc" Text="Borderless center" Foreground="#838EA3" FontSize="9.5" TextTrimming="CharacterEllipsis" Margin="1,0,0,0" />
+                          <TextBlock Name="TxtModeCleanDesc" Text="Borderless center" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" TextTrimming="CharacterEllipsis" Margin="1,0,0,0" />
                         </StackPanel>
                       </RadioButton>
                     </UniformGrid>
@@ -513,14 +502,14 @@
                       <StackPanel Grid.Column="0">
                         <Grid Margin="0,0,0,2">
                           <TextBlock Name="LblOpacity" Text="OPACITY" Style="{StaticResource EyebrowLabel}" Margin="0" />
-                          <TextBlock Name="TxtOpacityVal" Text="82%" Foreground="#F5F7FB" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                          <TextBlock Name="TxtOpacityVal" Text="82%" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
                         </Grid>
                         <Slider Name="SldOpacity" Minimum="35" Maximum="98" Value="82" Style="{StaticResource MonoSlider}" ValueChanged="Sliders_Changed" />
                       </StackPanel>
                       <StackPanel Grid.Column="2">
                         <Grid Margin="0,0,0,2">
                           <TextBlock Name="LblFontSize" Text="TEXT SIZE" Style="{StaticResource EyebrowLabel}" Margin="0" />
-                          <TextBlock Name="TxtFontVal" Text="17 px" Foreground="#F5F7FB" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                          <TextBlock Name="TxtFontVal" Text="17 px" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
                         </Grid>
                         <Slider Name="SldFont" Minimum="13" Maximum="32" Value="17" Style="{StaticResource MonoSlider}" ValueChanged="Sliders_Changed" />
                       </StackPanel>
@@ -531,42 +520,42 @@
                 <Border Style="{StaticResource SettingsGroupCard}" Padding="14,2" Margin="0">
                   <StackPanel>
                     <Grid Height="28" Name="SlangRow">
-                      <TextBlock Name="LblChkSlang" Text="Street slang, accents &amp; natural grammar (FR/EN)" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblChkSlang" Text="Street slang, accents &amp; natural grammar (FR/EN)" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkSlang" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="28">
-                      <TextBlock Name="LblChkShowOrig" Text="Show original spoken text" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblChkShowOrig" Text="Show original spoken text" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkShowOriginal" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="AppearancePreview_Changed" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="28">
-                      <TextBlock Name="LblChkTrOnTop" Text="Show translation on top" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblChkTrOnTop" Text="Show translation on top" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkTrOnTop" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="AppearancePreview_Changed" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="28">
-                      <TextBlock Name="LblChkShowPrev" Text="Show previous line" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblChkShowPrev" Text="Show previous line" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkShowPrevious" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="28">
-                      <TextBlock Name="LblChkCleanNoBox" Text="Clean mode: shadow text only (no box)" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblChkCleanNoBox" Text="Clean mode: shadow text only (no box)" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkCleanNoBox" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="AppearancePreview_Changed" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="28">
-                      <TextBlock Name="LblChkHideCapture" Text="Hide from screen share &amp; recording" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblChkHideCapture" Text="Hide from screen share &amp; recording" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkHideCapture" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="28">
-                      <TextBlock Name="LblChkGlassBlur" Text="Windows 11 real glass blur (Acrylic)" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
-                      <CheckBox Name="ChkGlassBlur" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <TextBlock Name="LblChkGlassBlur" Text="Windows 11 real glass blur (Acrylic)" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
+                      <CheckBox Name="ChkGlassBlur" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="AppearancePreview_Changed" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="28">
-                      <TextBlock Name="LblChkAskStartup" Text="Show setup on startup" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblChkAskStartup" Text="Show setup on startup" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkAskStartup" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
                   </StackPanel>
@@ -581,26 +570,26 @@
                 <UniformGrid Columns="3" Margin="0,0,0,10">
                   <Border Style="{StaticResource MetricSummaryCard}" Margin="0,0,8,0">
                     <StackPanel>
-                      <TextBlock Name="TxtStatAccelLbl" Text="ACCELERATION" Foreground="#7E889C" FontSize="9.5" FontWeight="SemiBold" />
+                      <TextBlock Name="TxtStatAccelLbl" Text="ACCELERATION" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" FontWeight="SemiBold" />
                       <StackPanel Orientation="Horizontal" Margin="0,4,0,2" VerticalAlignment="Center">
                         <Ellipse Name="StatAccelDot" Width="6.5" Height="6.5" Fill="#26B964" Margin="0,0,6,0" VerticalAlignment="Center" />
-                        <TextBlock Name="TxtStatAccelVal" Text="Vulkan GPU" Foreground="#F4F6FA" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="TxtStatAccelVal" Text="Vulkan GPU" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
-                      <TextBlock Name="TxtStatAccelSub" Text="Auto CPU fallback" Foreground="#838EA3" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="TxtStatAccelSub" Text="Auto CPU fallback" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                   </Border>
                   <Border Style="{StaticResource MetricSummaryCard}" Margin="0,0,8,0">
                     <StackPanel>
-                      <TextBlock Name="TxtStatModelLbl" Text="ACTIVE MODEL" Foreground="#7E889C" FontSize="9.5" FontWeight="SemiBold" />
-                      <TextBlock Name="TxtStatModelVal" Text="Base · 57 MB" Foreground="#F4F6FA" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,2" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Name="TxtStatModelSub" Text="Built-in" Foreground="#838EA3" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="TxtStatModelLbl" Text="ACTIVE MODEL" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" FontWeight="SemiBold" />
+                      <TextBlock Name="TxtStatModelVal" Text="Base · 57 MB" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,2" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="TxtStatModelSub" Text="Built-in" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                   </Border>
                   <Border Style="{StaticResource MetricSummaryCard}">
                     <StackPanel>
-                      <TextBlock Name="TxtStatPipeLbl" Text="PIPELINE" Foreground="#7E889C" FontSize="9.5" FontWeight="SemiBold" />
-                      <TextBlock Name="TxtStatPipeVal" Text="Built-in AI" Foreground="#F4F6FA" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,2" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Name="TxtStatPipeSub" Text="No API key needed" Foreground="#838EA3" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="TxtStatPipeLbl" Text="PIPELINE" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" FontWeight="SemiBold" />
+                      <TextBlock Name="TxtStatPipeVal" Text="Built-in AI" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,2" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="TxtStatPipeSub" Text="No API key needed" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                   </Border>
                 </UniformGrid>
@@ -614,14 +603,14 @@
                       </Grid.ColumnDefinitions>
                       <StackPanel VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                          <Ellipse Name="EngineStatusDot" Width="7" Height="7" Fill="#30D158" Margin="0,0,8,0" VerticalAlignment="Center" />
-                          <TextBlock Name="TxtEngineHeadline" Text="No API key needed · Built-in AI ready" Foreground="#F8FAFC" FontSize="13" FontWeight="SemiBold" />
+                          <Ellipse Name="EngineStatusDot" Width="7" Height="7" Fill="#26B964" Margin="0,0,8,0" VerticalAlignment="Center" />
+                          <TextBlock Name="TxtEngineHeadline" Text="No API key needed · Built-in AI ready" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold" />
                         </StackPanel>
-                        <TextBlock Name="TxtEngineActiveDetail" Text="Selected · Whisper AI (Built-in)" Foreground="#8E99AD" FontSize="11" Margin="15,2,0,0" />
+                        <TextBlock Name="TxtEngineActiveDetail" Text="Selected · Whisper AI (Built-in)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="15,2,0,0" />
                       </StackPanel>
                       <Button Name="BtnProbe" Grid.Column="1" Style="{StaticResource MonoSecondaryButton}" Height="28" Padding="12,0" VerticalAlignment="Center" Click="BtnProbe_Click" />
                     </Grid>
-                    <TextBlock Name="ProbeNote" TextWrapping="Wrap" Foreground="#7E889C" FontSize="10.5" />
+                    <TextBlock Name="ProbeNote" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" />
                     <TextBlock Name="ProbeResult" Margin="0,6,0,0" TextWrapping="Wrap" FontSize="11.5" Visibility="Collapsed" />
                   </StackPanel>
                 </Border>
@@ -629,17 +618,17 @@
                 <Border Style="{StaticResource SettingsGroupCard}" Padding="14,4">
                   <StackPanel>
                     <Grid Height="33">
-                      <TextBlock Name="LblChkGpu" Text="GPU acceleration (Vulkan · NVIDIA/AMD/Intel)" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblChkGpu" Text="GPU acceleration (Vulkan · NVIDIA/AMD/Intel)" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkEnableGpu" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="EngineOption_Changed" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="33">
-                      <TextBlock Name="LblChkStitch" Text="Smart sentence stitching (merge pauses)" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="LblChkStitch" Text="Smart sentence stitching (merge pauses)" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="ChkStitch" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" />
                     <Grid Height="33">
-                      <TextBlock Name="EcoLabel" Foreground="#DCE3EF" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Name="EcoLabel" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" VerticalAlignment="Center" />
                       <CheckBox Name="EcoSwitch" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
                   </StackPanel>
@@ -651,33 +640,33 @@
                   <StackPanel>
                     <Grid Height="32">
                       <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                      <RadioButton Name="RbModelBase" GroupName="LocalModel" VerticalAlignment="Center" Foreground="#E4EAF5" FontSize="12" Content="Fast · Base (57 MB)" Click="ModelTier_Click" />
-                      <Border Grid.Column="1" Background="#1830D158" BorderBrush="#3830D158" BorderThickness="1" CornerRadius="6" Padding="7,2" VerticalAlignment="Center">
-                        <TextBlock Name="TxtBaseBadge" Text="Built-in" Foreground="#4ADE80" FontSize="10" FontWeight="SemiBold" />
+                      <RadioButton Name="RbModelBase" GroupName="LocalModel" VerticalAlignment="Center" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" Content="Fast · Base (57 MB)" Click="ModelTier_Click" />
+                      <Border Grid.Column="1" Background="#1E26B964" BorderBrush="#4426B964" BorderThickness="1" CornerRadius="6" Padding="7,2" VerticalAlignment="Center">
+                        <TextBlock Name="TxtBaseBadge" Text="Built-in" Foreground="{DynamicResource SuccessTextBrush}" FontSize="10" FontWeight="SemiBold" />
                       </Border>
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" Margin="0,3" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" Margin="0,3" />
                     <Grid MinHeight="34">
                       <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                       <StackPanel VerticalAlignment="Center">
-                        <RadioButton Name="RbModelSmall" GroupName="LocalModel" VerticalAlignment="Center" Foreground="#E4EAF5" FontSize="12" Content="Balanced · Small (~157 MB)" Click="ModelTier_Click" />
-                        <TextBlock Name="TxtSmallModelStatus" Text="" Foreground="#30D158" FontSize="10" Margin="20,1,0,0" Visibility="Collapsed" />
+                        <RadioButton Name="RbModelSmall" GroupName="LocalModel" VerticalAlignment="Center" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" Content="Balanced · Small (~157 MB)" Click="ModelTier_Click" />
+                        <TextBlock Name="TxtSmallModelStatus" Text="" Foreground="{DynamicResource SuccessTextBrush}" FontSize="10" Margin="20,1,0,0" Visibility="Collapsed" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Name="BtnDownloadSmall" Content="Download" Style="{StaticResource MonoSecondaryButton}" Height="25" Padding="10,0" FontSize="11" Click="BtnDownloadSmall_Click" />
-                        <Button Name="BtnDeleteSmall" Content="Delete" Style="{StaticResource MonoSecondaryButton}" Height="25" Padding="9,0" FontSize="11" Foreground="#FF6B6B" Visibility="Collapsed" Click="BtnDeleteSmall_Click" />
+                        <Button Name="BtnDeleteSmall" Content="Delete" Style="{StaticResource MonoSecondaryButton}" Height="25" Padding="9,0" FontSize="11" Foreground="{DynamicResource DangerTextBrush}" Visibility="Collapsed" Click="BtnDeleteSmall_Click" />
                       </StackPanel>
                     </Grid>
-                    <Border Height="1" Background="#10FFFFFF" Margin="0,3" />
+                    <Border Height="1" Background="{DynamicResource HairlineSubtleBrush}" Margin="0,3" />
                     <Grid MinHeight="34">
                       <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                       <StackPanel VerticalAlignment="Center">
-                        <RadioButton Name="RbModelTurbo" GroupName="LocalModel" VerticalAlignment="Center" Foreground="#E4EAF5" FontSize="12" Content="Ultra · Large v3 Turbo (~473 MB GPU)" Click="ModelTier_Click" />
-                        <TextBlock Name="TxtTurboModelStatus" Text="" Foreground="#30D158" FontSize="10" Margin="20,1,0,0" Visibility="Collapsed" />
+                        <RadioButton Name="RbModelTurbo" GroupName="LocalModel" VerticalAlignment="Center" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" Content="Ultra · Large v3 Turbo (~473 MB GPU)" Click="ModelTier_Click" />
+                        <TextBlock Name="TxtTurboModelStatus" Text="" Foreground="{DynamicResource SuccessTextBrush}" FontSize="10" Margin="20,1,0,0" Visibility="Collapsed" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Name="BtnDownloadTurbo" Content="Download" Style="{StaticResource MonoSecondaryButton}" Height="25" Padding="10,0" FontSize="11" Click="BtnDownloadTurbo_Click" />
-                        <Button Name="BtnDeleteTurbo" Content="Delete" Style="{StaticResource MonoSecondaryButton}" Height="25" Padding="9,0" FontSize="11" Foreground="#FF6B6B" Visibility="Collapsed" Click="BtnDeleteTurbo_Click" />
+                        <Button Name="BtnDeleteTurbo" Content="Delete" Style="{StaticResource MonoSecondaryButton}" Height="25" Padding="9,0" FontSize="11" Foreground="{DynamicResource DangerTextBrush}" Visibility="Collapsed" Click="BtnDeleteTurbo_Click" />
                       </StackPanel>
                     </Grid>
                   </StackPanel>
@@ -686,13 +675,13 @@
                 <Border Style="{StaticResource SettingsGroupCard}">
                   <StackPanel>
                     <Grid>
-                      <TextBlock Name="OfflineLabel" Foreground="#E4EAF5" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                      <TextBlock Name="OfflineLabel" Foreground="{DynamicResource TextBodyBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                       <CheckBox Name="OfflineSwitch" Style="{StaticResource MonoSwitch}" HorizontalAlignment="Right" Click="Offline_Click" />
                     </Grid>
-                    <TextBlock Name="OfflineHint" TextWrapping="Wrap" FontSize="11" Foreground="#8E99AD" Margin="0,6,0,8" />
+                    <TextBlock Name="OfflineHint" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,8" />
                     <StackPanel Orientation="Horizontal">
                       <Button Name="PullModel" Style="{StaticResource MonoSecondaryButton}" Height="27" FontSize="11" Click="Pull_Click" />
-                      <TextBlock Name="PullStatus" Margin="10,0,0,0" Foreground="#38BDF8" FontSize="11" VerticalAlignment="Center" />
+                      <TextBlock Name="PullStatus" Margin="10,0,0,0" Foreground="#0284C7" FontSize="11" VerticalAlignment="Center" />
                     </StackPanel>
                   </StackPanel>
                 </Border>
@@ -700,20 +689,20 @@
                 <ToggleButton Name="BtnToggleApi" Content="Pro / Cloud Speed Boost (Optional)" Height="36" Padding="14,0" HorizontalAlignment="Stretch" Cursor="Hand" FocusVisualStyle="{x:Null}" Click="BtnToggleApi_Click">
                   <ToggleButton.Template>
                     <ControlTemplate TargetType="{x:Type ToggleButton}">
-                      <Border Name="Bd" Background="{StaticResource CardSurfaceBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                      <Border Name="Bd" Background="{DynamicResource CardSurfaceBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="{TemplateBinding Padding}">
                         <Grid>
-                          <TextBlock Text="{TemplateBinding Content}" Foreground="#E4EAF5" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" HorizontalAlignment="Left" />
-                          <Path Name="Chev" Data="M1,1 L4.5,4.5 L8,1" Stroke="#8F9AB0" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                          <TextBlock Text="{TemplateBinding Content}" Foreground="{DynamicResource TextBodyBrush}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                          <Path Name="Chev" Data="M1,1 L4.5,4.5 L8,1" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" HorizontalAlignment="Right" />
                         </Grid>
                       </Border>
                       <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                          <Setter TargetName="Bd" Property="Background" Value="#16FFFFFF" />
-                          <Setter TargetName="Bd" Property="BorderBrush" Value="#3CFFFFFF" />
+                          <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlBgBrush}" />
+                          <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ControlHoverBorderBrush}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                          <Setter TargetName="Bd" Property="Background" Value="#1DFFFFFF" />
-                          <Setter TargetName="Bd" Property="BorderBrush" Value="#3AFFFFFF" />
+                          <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                          <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ControlHoverBorderBrush}" />
                           <Setter TargetName="Chev" Property="Data" Value="M1,4.5 L4.5,1 L8,4.5" />
                         </Trigger>
                       </ControlTemplate.Triggers>
@@ -728,38 +717,38 @@
                       <ComboBox Name="CmbEngineMode" Style="{StaticResource MonoComboBox}" Height="32" Margin="0,0,0,10" SelectionChanged="CmbEngineMode_SelectionChanged" />
                       <Grid Margin="0,0,0,6">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="30" /></Grid.ColumnDefinitions>
-                        <TextBlock Name="LblKeyDg" Text="Deepgram" Foreground="#9CA6B8" FontSize="11.5" VerticalAlignment="Center" />
+                        <TextBlock Name="LblKeyDg" Text="Deepgram" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" />
                         <TextBox Name="PwdDg" Grid.Column="1" Style="{StaticResource MonoTextBox}" Height="30" TextChanged="ApiKey_Changed" />
                         <Button Name="BtnPasteDg" Grid.Column="3" Tag="PwdDg" Width="30" Height="30" Style="{StaticResource GlassIconButton}" Click="BtnPasteKey_Click"><Path Data="M4,2 H10 V4 H12 V13 H2 V4 H4 Z M5,1 H9 V3 H5 Z" StrokeThickness="1.2" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="12" Height="13" Stretch="Uniform" /></Button>
                       </Grid>
                       <Grid Margin="0,0,0,6">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="30" /></Grid.ColumnDefinitions>
-                        <TextBlock Name="LblKeyGroq" Text="Groq (Free AI)" Foreground="#9CA6B8" FontSize="11.5" VerticalAlignment="Center" />
+                        <TextBlock Name="LblKeyGroq" Text="Groq (Free AI)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" />
                         <TextBox Name="PwdGroq" Grid.Column="1" Style="{StaticResource MonoTextBox}" Height="30" TextChanged="ApiKey_Changed" />
                         <Button Name="BtnPasteGroq" Grid.Column="3" Tag="PwdGroq" Width="30" Height="30" Style="{StaticResource GlassIconButton}" Click="BtnPasteKey_Click"><Path Data="M4,2 H10 V4 H12 V13 H2 V4 H4 Z M5,1 H9 V3 H5 Z" StrokeThickness="1.2" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="12" Height="13" Stretch="Uniform" /></Button>
                       </Grid>
                       <Grid Margin="0,0,0,6">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="30" /></Grid.ColumnDefinitions>
-                        <TextBlock Name="LblKeyDeepL" Text="DeepL (Free)" Foreground="#9CA6B8" FontSize="11.5" VerticalAlignment="Center" />
+                        <TextBlock Name="LblKeyDeepL" Text="DeepL (Free)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" />
                         <TextBox Name="PwdDeepL" Grid.Column="1" Style="{StaticResource MonoTextBox}" Height="30" TextChanged="ApiKey_Changed" />
                         <Button Name="BtnPasteDeepL" Grid.Column="3" Tag="PwdDeepL" Width="30" Height="30" Style="{StaticResource GlassIconButton}" Click="BtnPasteKey_Click"><Path Data="M4,2 H10 V4 H12 V13 H2 V4 H4 Z M5,1 H9 V3 H5 Z" StrokeThickness="1.2" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="12" Height="13" Stretch="Uniform" /></Button>
                       </Grid>
                       <Grid Margin="0,0,0,6">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="30" /></Grid.ColumnDefinitions>
-                        <TextBlock Name="LblKeySoniox" Text="Soniox" Foreground="#9CA6B8" FontSize="11.5" VerticalAlignment="Center" />
+                        <TextBlock Name="LblKeySoniox" Text="Soniox" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" />
                         <TextBox Name="PwdSoniox" Grid.Column="1" Style="{StaticResource MonoTextBox}" Height="30" TextChanged="ApiKey_Changed" />
                         <Button Name="BtnPasteSoniox" Grid.Column="3" Tag="PwdSoniox" Width="30" Height="30" Style="{StaticResource GlassIconButton}" Click="BtnPasteKey_Click"><Path Data="M4,2 H10 V4 H12 V13 H2 V4 H4 Z M5,1 H9 V3 H5 Z" StrokeThickness="1.2" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="12" Height="13" Stretch="Uniform" /></Button>
                       </Grid>
                       <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="30" /></Grid.ColumnDefinitions>
-                        <TextBlock Name="LblKeyGemini" Text="Gemini" Foreground="#9CA6B8" FontSize="11.5" VerticalAlignment="Center" />
+                        <TextBlock Name="LblKeyGemini" Text="Gemini" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" />
                         <TextBox Name="PwdGemini" Grid.Column="1" Style="{StaticResource MonoTextBox}" Height="30" TextChanged="ApiKey_Changed" />
                         <Button Name="BtnPasteGemini" Grid.Column="3" Tag="PwdGemini" Width="30" Height="30" Style="{StaticResource GlassIconButton}" Click="BtnPasteKey_Click"><Path Data="M4,2 H10 V4 H12 V13 H2 V4 H4 Z M5,1 H9 V3 H5 Z" StrokeThickness="1.2" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="12" Height="13" Stretch="Uniform" /></Button>
                       </Grid>
-                      <TextBlock Name="TxtApiHint" Foreground="#7A8499" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,8" />
+                      <TextBlock Name="TxtApiHint" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,8" />
                       <Grid>
                         <Button Name="BtnTestConn" Content="Test Speed" Style="{StaticResource MonoSecondaryButton}" Height="28" HorizontalAlignment="Left" Click="BtnTestConn_Click" />
-                        <TextBlock Name="TxtTestResult" Foreground="#9CA6B8" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right" TextWrapping="Wrap" MaxWidth="290" />
+                        <TextBlock Name="TxtTestResult" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right" TextWrapping="Wrap" MaxWidth="290" />
                       </Grid>
                     </StackPanel>
                   </Border>
@@ -773,22 +762,22 @@
                 <Border Style="{StaticResource SettingsGroupCard}">
                   <StackPanel>
                     <TextBlock Name="TermsLabel" Style="{StaticResource EyebrowLabel}" />
-                    <TextBlock Name="TermsHint" Foreground="#8E99AD" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8" />
-                    <TextBox Name="TermsBox" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="112" MaxLength="5000" Background="#080A10" Foreground="#F5F7FB" CaretBrush="#38BDF8" BorderBrush="#20FFFFFF" Padding="10,8" />
+                    <TextBlock Name="TermsHint" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <TextBox Name="TermsBox" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="112" MaxLength="5000" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" CaretBrush="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" Padding="10,8" />
                   </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource SettingsGroupCard}" Margin="0">
                   <StackPanel>
                     <Grid Margin="0,0,0,10">
-                      <TextBlock Name="TxtVocabCount" Text="0 words" Foreground="#A0ABBF" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                      <TextBlock Name="TxtVocabCount" Text="0 words" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
                       <Button Name="BtnExportAnki" Content="Export Anki (.csv)" Style="{StaticResource MonoSecondaryButton}" Height="27" Padding="12,0" HorizontalAlignment="Right" Click="BtnExportAnki_Click" />
                     </Grid>
-                    <TextBlock Name="TxtVocabEmpty" Text="Click any word in original subtitles to look it up and save it here." Foreground="#7A8499" FontSize="12" TextWrapping="Wrap" Margin="0,18,0,14" HorizontalAlignment="Center" />
+                    <TextBlock Name="TxtVocabEmpty" Text="Click any word in original subtitles to look it up and save it here." Foreground="{DynamicResource TextMutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,18,0,14" HorizontalAlignment="Center" />
                     <ItemsControl Name="VocabList">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                          <Border Padding="0,8" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
+                          <Border Padding="0,8" BorderBrush="{DynamicResource HairlineSubtleBrush}" BorderThickness="0,0,0,1">
                             <Grid>
                               <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -796,14 +785,14 @@
                               </Grid.ColumnDefinitions>
                               <StackPanel>
                                 <StackPanel Orientation="Horizontal">
-                                  <TextBlock Text="{Binding Word}" Foreground="#F5F7FB" FontSize="13" FontWeight="SemiBold" />
-                                  <TextBlock Text="  →  " Foreground="#6B7589" FontSize="12" />
-                                  <TextBlock Text="{Binding Translation}" Foreground="#30D158" FontSize="13" FontWeight="SemiBold" />
+                                  <TextBlock Text="{Binding Word}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold" />
+                                  <TextBlock Text="  →  " Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
+                                  <TextBlock Text="{Binding Translation}" Foreground="#1FA055" FontSize="13" FontWeight="SemiBold" />
                                 </StackPanel>
-                                <TextBlock Text="{Binding Context}" Foreground="#7E889C" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                <TextBlock Text="{Binding Context}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                               </StackPanel>
                               <Button Grid.Column="1" Style="{StaticResource GlassIconButton}" Width="24" Height="24" VerticalAlignment="Center" Click="BtnDeleteVocab_Click">
-                                <Path Data="M3,3 L9,9 M9,3 L3,9" Stroke="#8F9AB0" StrokeThickness="1.3" Width="10" Height="10" />
+                                <Path Data="M3,3 L9,9 M9,3 L3,9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3" Width="10" Height="10" />
                               </Button>
                             </Grid>
                           </Border>
@@ -815,19 +804,19 @@
               </StackPanel>
             </Grid>
           </ScrollViewer>
-          <Border Height="14" VerticalAlignment="Bottom" Background="{StaticResource BottomScrollFadeBrush}" IsHitTestVisible="False" />
+          <Border Height="14" VerticalAlignment="Bottom" Background="{DynamicResource BottomScrollFadeBrush}" IsHitTestVisible="False" />
         </Grid>
 
-        <!-- Translucent Glass Footer Bar -->
-        <Border Grid.Row="3" Background="#8005060A" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="24,0">
+        <!-- Footer Bar -->
+        <Border Grid.Row="3" Background="{DynamicResource FooterBgBrush}" BorderBrush="{DynamicResource HairlineSubtleBrush}" BorderThickness="0,1,0,0" Padding="24,0">
           <Grid>
-            <Border Background="#11FFFFFF" BorderBrush="#1DFFFFFF" BorderThickness="1" CornerRadius="14" Padding="11,5" HorizontalAlignment="Left" VerticalAlignment="Center">
+            <Border Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="11,5" HorizontalAlignment="Left" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Grid Width="10" Height="10" Margin="0,0,7,0" VerticalAlignment="Center">
-                  <Ellipse Width="10" Height="10" Fill="#2830D158" />
-                  <Ellipse Name="FooterEngineDot" Width="6" Height="6" Fill="#30D158" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <Ellipse Width="10" Height="10" Fill="#2826B964" />
+                  <Ellipse Name="FooterEngineDot" Width="6" Height="6" Fill="#26B964" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
-                <TextBlock Name="TxtFooterEngine" Text="Whisper AI (Built-in)" Foreground="#DCE3EF" FontSize="11" FontWeight="Medium" VerticalAlignment="Center" />
+                <TextBlock Name="TxtFooterEngine" Text="Whisper AI (Built-in)" Foreground="{DynamicResource TextBodyBrush}" FontSize="11" FontWeight="Medium" VerticalAlignment="Center" />
               </StackPanel>
             </Border>
             <Button Name="BtnStart" Content="Start Subtitles" Style="{StaticResource AccentPrimaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="BtnStart_Click" />

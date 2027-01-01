@@ -343,7 +343,16 @@ partial class Checks {
       settings.SelectTab(2);
       settings.ApiDrawer.Visibility=Visibility.Visible;
       Render(settings,"Expanded-"+lang,settings.Width,settings.Height);
-      if(lang=="en"){settings.SelectTab(1); Render(settings,"Appearance-en",settings.Width,settings.Height);}
+      if(lang=="en"){
+        settings.SelectTab(1);
+        Render(settings,"Appearance-en",settings.Width,settings.Height);
+        var sDark=new SettingsWindow(new AppSettings{UiLanguage="en",ThemePreset="Dark",AutoCheckUpdates=false},true);
+        sDark.SelectTab(1);
+        Render(sDark,"Appearance-dark",sDark.Width,sDark.Height);
+        var sWhite=new SettingsWindow(new AppSettings{UiLanguage="en",ThemePreset="White",AutoCheckUpdates=false},true);
+        sWhite.SelectTab(1);
+        Render(sWhite,"Appearance-white",sWhite.Width,sWhite.Height);
+      }
     }
     cfg.UiLanguage="tr";
     Loc.Current="tr";

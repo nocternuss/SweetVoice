@@ -1,0 +1,1306 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+
+namespace CanliCeviri;
+
+public partial class OverlayWindow : Window
+{
+	private AppSettings _cfg;
+	private readonly TranslatorService _translator = new TranslatorService();
+	private readonly AudioCapture _audio = new AudioCapture();
+	private readonly TranslationEngine _engine;
+
+	private readonly DispatcherTimer _uiTimer;
+	private readonly DispatcherTimer _topMostTimer;
+	private Win32TrayIcon? _trayIcon;
+	private HwndSource? _hwndSource;
+
+	private static readonly SolidColorBrush StatusOkBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(52, 211, 153));
+	private static readonly SolidColorBrush StatusErrBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(248, 113, 113));
+	private static readonly SolidColorBrush StatusPausedBrush = FreezeBrush(System.Windows.Media.Color.FromRgb(115, 122, 136));
+
+	private static SolidColorBrush FreezeBrush(System.Windows.Media.Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+
+	private bool _isLocked;
+	private bool _isPaused;
+	private bool _isHistoryOpen;
+	private bool _isSettingsOpen;
+	private bool _hasError;
+	private bool _mouseInside;
+	private bool _userScrolledUp;
+	private double _collapsedHeight;
+	private string _baseStatusText = "Nova-3 EU";
+	private float _smoothLevel;
+
+	private readonly Dictionary<int, UtteranceSlot> _slots = new Dictionary<int, UtteranceSlot>();
+	private readonly Dictionary<int, string> _speakerNames = new Dictionary<int, string>();
+	private int _clearedThrough = -1;
+	private int _activeUttId = -1;
+	private int _renamingSpeakerId = -1;
+	private volatile int _session;
+	private readonly ObservableCollection<HistoryRow> _history = new ObservableCollection<HistoryRow>();
+	private ICollectionView? _historyView;
+	private UpdateInfo? _pendingUpdate;
+	private float _lastB1, _lastB2, _lastB3, _lastB4;
+
+	private const double DrawerExtraHeight = 40.0;
+
+	public OverlayWindow(AppSettings cfg)
+	{
+		InitializeComponent();
+		HoverToolbar.SizeChanged += (_,_) => {
+			bool compact = HoverToolbar.ActualWidth < 590;
+			Grid.SetColumnSpan(TxtStatus, compact ? 5 : 1);
+			Grid.SetColumn(TxtStatus, compact ? 0 : 4);
+			Grid.SetRow(TxtStatus, compact ? 1 : 0);
+		};
+		_cfg = cfg;
+		Loc.Current = _cfg.UiLanguage;
+		_engine = new TranslationEngine(_translator);
+		_historyView = System.Windows.Data.CollectionViewSource.GetDefaultView(_history);
+		_historyView.Filter = obj => obj is HistoryRow row && row.MatchesFilter(TxtHistorySearch.Text);
+		FeedList.ItemsSource = _historyView;
+		ApplyWindowBounds();
+		ApplyLocalization();
+		ApplyVisualSettings();
+
+		_audio.OnAudioChunk += (byte[] nativePcm, int sr, byte[] pcm16k, float rms) =>
+		{
+			_engine.PushAudio(nativePcm, sr, pcm16k, rms);
+		};
+		_engine.OnSubtitle += (SubtitleUpdate upd) =>
+		{
+			int session=_session;
+			Dispatcher.BeginInvoke(() => {
+				if (session != _session) return;
+				// If user paused mid-sentence, still allow the final translation for an already-displayed row to land!
+				if (_isPaused && (!upd.IsFinal || !_slots.ContainsKey(upd.UttId))) return;
+				HandleSubtitleUpdate(upd);
+			});
+		};
+		_engine.OnStatus += (string msg, bool isErr) =>
+		{
+			int session=_session;
+			Dispatcher.BeginInvoke(() => { if(session==_session) SetStatus(msg, isErr); });
+		};
+
+		_uiTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+		_uiTimer.Tick += (_, _) => UpdateVisualizerAndIdleFade();
+		_uiTimer.Start();
+
+		_topMostTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1600) };
+		_topMostTimer.Tick += (_, _) =>
+		{
+			if (IsVisible && !_isSettingsOpen)
+			{
+				Win32Helper.KeepTopMost(this);
+			}
+		};
+		_topMostTimer.Start();
+
+		Loaded += OverlayWindow_Loaded;
+		Closing += OverlayWindow_Closing;
+	}
+
+	private void OverlayWindow_Loaded(object sender, RoutedEventArgs e)
+	{
+		Win32Helper.SetOverlayStyle(this, clickThrough: false);
+		Win32Helper.KeepTopMost(this);
+		nint handle = new WindowInteropHelper(this).Handle;
+		_hwndSource = HwndSource.FromHwnd(handle);
+		_hwndSource?.AddHook(WndProc);
+
+		Win32Helper.RegisterHotKey(handle, Win32Helper.HOTKEY_HIDE, 0u, Win32Helper.VK_F8);
+		Win32Helper.RegisterHotKey(handle, Win32Helper.HOTKEY_PAUSE, 0u, Win32Helper.VK_F9);
+		Win32Helper.RegisterHotKey(handle, Win32Helper.HOTKEY_LOCK, 0u, Win32Helper.VK_F10);
+
+		SetupTrayIcon();
+		StartPipeline();
+		AnimateHeaderOpacity(0.92);
+		if (_cfg.AutoCheckUpdates)
+		{
+			_ = System.Threading.Tasks.Task.Run(async () =>
+			{
+				UpdateInfo? info = await UpdateService.CheckLatestAsync().ConfigureAwait(false);
+				if (info != null)
+				{
+					_ = Dispatcher.BeginInvoke(() => ShowUpdateBanner(info));
+				}
+			});
+		}
+	}
+
+	private void ShowUpdateBanner(UpdateInfo info)
+	{
+		_pendingUpdate = info;
+		TxtUpdateMsg.Text = string.Format(Loc.Get("upd_available"), info.TagName);
+		BtnUpdateNow.Content = Loc.Get("upd_btn");
+		UpdateBanner.Visibility = Visibility.Visible;
+	}
+
+	private async void BtnUpdateNow_Click(object sender, RoutedEventArgs e)
+	{
+		if (_pendingUpdate == null) return;
+		BtnUpdateNow.IsEnabled = false;
+		bool relaunch = await UpdateService.DownloadAndApplyUpdateAsync(
+			_pendingUpdate,
+			pct => Dispatcher.BeginInvoke(() => BtnUpdateNow.Content = string.Format(Loc.Get("upd_downloading"), pct)),
+			System.Threading.CancellationToken.None);
+		if (relaunch)
+		{
+			Close();
+			Application.Current.Shutdown();
+		}
+		else
+		{
+			BtnUpdateNow.Content = Loc.Get("upd_btn");
+			BtnUpdateNow.IsEnabled = true;
+		}
+	}
+
+	private void BtnUpdateDismiss_Click(object sender, RoutedEventArgs e)
+	{
+		UpdateBanner.Visibility = Visibility.Collapsed;
+	}
+
+	public void BringToFrontClean()
+	{
+		try
+		{
+			if (_isLocked) ToggleClickThrough();
+			WindowState = WindowState.Normal;
+			Opacity = 1.0;
+			SubtitleArea.Opacity = 1.0;
+			if (!IsVisible) Show();
+			Activate();
+			Win32Helper.KeepTopMost(this);
+			AnimateHeaderOpacity(1.0);
+		}
+		catch
+		{
+		}
+	}
+
+	private void ApplyWindowBounds()
+	{
+		Rect workArea = SystemParameters.WorkArea;
+		Width = Math.Clamp(_cfg.BarW, MinWidth, Math.Max(MinWidth, workArea.Width - 40.0));
+		_collapsedHeight = Math.Clamp(_cfg.BarH, MinHeight, 640.0);
+		Height = _isHistoryOpen ? (_collapsedHeight + DrawerExtraHeight) : _collapsedHeight;
+
+		if (_cfg.BarX >= workArea.Left && _cfg.BarY >= workArea.Top &&
+		    _cfg.BarX < workArea.Right - 120.0 && _cfg.BarY < workArea.Bottom - 80.0)
+		{
+			Left = Math.Min(_cfg.BarX,workArea.Right-Width);
+			Top = Math.Min(_cfg.BarY,workArea.Bottom-Height);
+		}
+		else
+		{
+			Left = workArea.Left + (workArea.Width - Width) / 2.0;
+			Top = workArea.Bottom - Height - 48.0;
+		}
+	}
+
+	private void ApplyVisualSettings()
+	{
+		bool isCinema = _cfg.DisplayMode == "Cinema";
+		string theme = _cfg.ThemePreset ?? "Carbon";
+		BtnDisplayMode.IsChecked = isCinema;
+		if (theme == "HighContrast")
+		{
+			GlassRoot.Background = FreezeBrush(Color.FromArgb(248, 0, 0, 0));
+			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(235, 255, 255, 255));
+			SheenOverlay.Visibility = Visibility.Collapsed;
+			TopSpecularLine.Visibility = Visibility.Collapsed;
+		}
+		else if (theme == "CinemaGlass" || isCinema)
+		{
+			byte a = (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.45), 60, 175);
+			GlassRoot.Background = new SolidColorBrush(Color.FromArgb(a, 5, 7, 11));
+			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(30, 255, 255, 255));
+			SheenOverlay.Visibility = Visibility.Collapsed;
+			TopSpecularLine.Visibility = Visibility.Collapsed;
+		}
+		else
+		{
+			byte a = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.55), 85, 250);
+			GlassRoot.Background = new SolidColorBrush(Color.FromArgb(a, 3, 4, 6));
+			GlassRoot.BorderBrush = FreezeBrush(Color.FromArgb(44, 255, 255, 255));
+			SheenOverlay.Visibility = Visibility.Visible;
+			TopSpecularLine.Visibility = Visibility.Visible;
+		}
+
+		bool showPrev = isCinema ? true : _cfg.ShowPreviousLine;
+		foreach (HistoryRow row in _history)
+		{
+			row.FontSize = _cfg.FontSize;
+			row.ShowOriginal = _cfg.ShowOriginal;
+			row.OriginalOnTop = _cfg.OriginalOnTop;
+			row.IsCinemaMode = isCinema;
+			row.ThemePreset = theme;
+			row.ShowWhenInactive = showPrev;
+		}
+		ApplyCinemaVisibility();
+
+		TxtLangPill.Text = LangOption.ShortFor(_cfg.SourceIso) + " → " + LangOption.ShortFor(_cfg.TargetIso);
+		TxtAudioPill.Text = SourceShortLabel();
+	}
+
+	private void ApplyCinemaVisibility()
+	{
+		bool isCinema = _cfg.DisplayMode == "Cinema";
+		int total = _history.Count;
+		for (int i = 0; i < total; i++)
+		{
+			HistoryRow row = _history[i];
+			if (isCinema)
+			{
+				row.ShowWhenInactive = i >= total - 2;
+			}
+			else
+			{
+				row.ShowWhenInactive = _cfg.ShowPreviousLine;
+			}
+		}
+	}
+
+	private void ApplyLocalization()
+	{
+		Title = Loc.Get("win_overlay_title");
+		TxtLockedBadge.Text = Loc.Get("badge_locked");
+		TxtHistoryTitle.Text = Loc.Get("history_title");
+		TxtHistoryCount.Text = $"· {_history.Count} {Loc.Get("history_unit")}";
+		BtnCopyHistory.Content = Loc.Get("btn_copy");
+		BtnSaveHistory.Content = Loc.Get("btn_save_txt");
+		BtnClearHistory.Content = Loc.Get("btn_clear");
+		TxtJumpLatest.Text = Loc.Get("btn_jump_latest");
+
+		BtnLangPill.ToolTip = Loc.Get("tip_lang_pill");
+		BtnAudioPill.ToolTip = Loc.Get("tip_audio_pill");
+		BtnDisplayMode.ToolTip = Loc.Get("tip_display_mode");
+		BtnToggleHistory.ToolTip = Loc.Get("tip_history");
+		BtnLock.ToolTip = Loc.Get("tip_lock");
+		BtnPause.ToolTip = Loc.Get("tip_pause");
+		BtnMore.ToolTip = Loc.Get("tip_more");
+		BtnClose.ToolTip = Loc.Get("tip_exit");
+		TxtHistorySearchPlaceholder.Text = Loc.Get("history_search_hint");
+		if (_pendingUpdate != null)
+		{
+			TxtUpdateMsg.Text = string.Format(Loc.Get("upd_available"), _pendingUpdate.TagName);
+			BtnUpdateNow.Content = Loc.Get("upd_btn");
+		}
+
+		TxtPlaceholder.Text = Loc.Get("listening_placeholder");
+		if (_trayIcon != null)
+		{
+			RebuildTrayMenu();
+		}
+	}
+
+	private void BtnLangPill_Click(object sender, RoutedEventArgs e)
+	{
+		System.Windows.Controls.ContextMenu cm = new System.Windows.Controls.ContextMenu
+		{
+			Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 17, 23)),
+			BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(64, 255, 255, 255)),
+			Foreground = System.Windows.Media.Brushes.White
+		};
+
+		void AddPair(string labelKey, string srcIso, string tgtIso)
+		{
+			bool active = _cfg.SourceIso.Equals(srcIso, StringComparison.OrdinalIgnoreCase) &&
+			              _cfg.TargetIso.Equals(tgtIso, StringComparison.OrdinalIgnoreCase);
+			System.Windows.Controls.MenuItem mi = new System.Windows.Controls.MenuItem
+			{
+				Header = (active ? "●  " : "    ") + Loc.Get(labelKey),
+				Foreground = active ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(56, 189, 248)) : System.Windows.Media.Brushes.White,
+				Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 17, 23))
+			};
+			mi.Click += (_, _) =>
+			{
+				if (!active)
+				{
+					_cfg.SourceIso = srcIso;
+					_cfg.TargetIso = tgtIso;
+					_cfg.Save();
+					ApplyVisualSettings();
+					StartPipeline();
+				}
+			};
+			cm.Items.Add(mi);
+		}
+
+		AddPair("quick_auto_tr", "auto", "tr");
+		AddPair("quick_fr_tr", "fr", "tr");
+		AddPair("quick_en_tr", "en", "tr");
+		AddPair("quick_de_tr", "de", "tr");
+		AddPair("quick_es_tr", "es", "tr");
+		AddPair("quick_tr_fr", "tr", "fr");
+		AddPair("quick_tr_en", "tr", "en");
+		AddPair("quick_fr_en", "fr", "en");
+		AddPair("quick_en_fr", "en", "fr");
+
+		cm.Items.Add(new Separator());
+
+		System.Windows.Controls.MenuItem uiMenu = new System.Windows.Controls.MenuItem
+		{
+			Header = "    " + Loc.Get("lbl_menu_lang") + " (EN / TR / FR)",
+			Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(203, 213, 225)),
+			Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(10, 12, 16))
+		};
+		AddUiLangToSubmenu(uiMenu, "English", "en");
+		AddUiLangToSubmenu(uiMenu, "Türkçe", "tr");
+		AddUiLangToSubmenu(uiMenu, "Français", "fr");
+		cm.Items.Add(uiMenu);
+
+		System.Windows.Controls.MenuItem settingsItem = new System.Windows.Controls.MenuItem
+		{
+			Header = "    " + Loc.Get("quick_open_settings"),
+			Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184)),
+			Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 17, 23))
+		};
+		settingsItem.Click += (_, _) => BtnSettings_Click(this, new RoutedEventArgs());
+		cm.Items.Add(settingsItem);
+
+		cm.PlacementTarget = BtnLangPill;
+		cm.Placement = PlacementMode.Bottom;
+		cm.IsOpen = true;
+	}
+
+	private void AddUiLangToSubmenu(System.Windows.Controls.MenuItem parent, string label, string uiCode)
+	{
+		bool active = Loc.Current == uiCode;
+		System.Windows.Controls.MenuItem mi = new System.Windows.Controls.MenuItem
+		{
+			Header = (active ? "●  " : "    ") + label,
+			Foreground = active ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(52, 211, 153)) : System.Windows.Media.Brushes.White,
+			Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 17, 23))
+		};
+		mi.Click += (_, _) =>
+		{
+			_cfg.UiLanguage = uiCode;
+			Loc.Current = uiCode;
+			_cfg.Save();
+			ApplyLocalization();
+			SetStatus(EngineShortLabel() + " · " + SourceShortLabel(), isErr: false);
+		};
+		parent.Items.Add(mi);
+	}
+
+	private void BtnAudioPill_Click(object sender, RoutedEventArgs e)
+	{
+		ContextMenu cm = new ContextMenu
+		{
+			Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)),
+			BorderBrush = new SolidColorBrush(Color.FromArgb(64, 255, 255, 255)),
+			Foreground = Brushes.White
+		};
+		foreach (AudioSourceOption opt in AudioCapture.ListSources().Take(12))
+		{
+			bool active = _cfg.AudioSourceId.Equals(opt.Id, StringComparison.OrdinalIgnoreCase);
+			MenuItem mi = new MenuItem
+			{
+				Header = (active ? "●  " : "    ") + opt.DisplayName,
+				Foreground = active ? StatusOkBrush : Brushes.White,
+				Background = new SolidColorBrush(Color.FromRgb(14, 17, 23))
+			};
+			mi.Click += (_, _) =>
+			{
+				if (!active)
+				{
+					_cfg.AudioSourceId = opt.Id;
+					_cfg.Save();
+					ApplyVisualSettings();
+					StartPipeline();
+				}
+			};
+			cm.Items.Add(mi);
+		}
+		cm.PlacementTarget = BtnAudioPill;
+		cm.Placement = PlacementMode.Bottom;
+		cm.IsOpen = true;
+	}
+
+	private void BtnMore_Click(object sender, RoutedEventArgs e)
+	{
+		ContextMenu cm = new ContextMenu
+		{
+			Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)),
+			BorderBrush = new SolidColorBrush(Color.FromArgb(64, 255, 255, 255)),
+			Foreground = Brushes.White
+		};
+		MenuItem AddItem(string header, Action click)
+		{
+			MenuItem mi = new MenuItem { Header = header, Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)) };
+			mi.Click += (_, _) => click();
+			cm.Items.Add(mi);
+			return mi;
+		}
+		AddItem((_cfg.ShowOriginal ? "●  " : "    ") + Loc.Get("chk_show_orig"), () =>
+		{
+			_cfg.ShowOriginal = !_cfg.ShowOriginal;
+			_cfg.Save();
+			ApplyVisualSettings();
+		});
+		AddItem((!_cfg.OriginalOnTop ? "●  " : "    ") + Loc.Get("lbl_line_order"), () =>
+		{
+			_cfg.OriginalOnTop = !_cfg.OriginalOnTop;
+			_cfg.Save();
+			ApplyVisualSettings();
+		});
+		AddItem("    " + Loc.Get("tip_font_up") + " (A+)", () => BtnFontUp_Click(sender, e));
+		AddItem("    " + Loc.Get("tip_font_down") + " (A-)", () => BtnFontDown_Click(sender, e));
+		cm.Items.Add(new Separator());
+		MenuItem themeMenu = new MenuItem
+		{
+			Header = "    " + Loc.Get("lbl_theme_preset"),
+			Foreground = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+			Background = new SolidColorBrush(Color.FromRgb(10, 12, 16))
+		};
+		foreach (var (id, key) in new[] { ("Carbon", "theme_carbon"), ("CinemaGlass", "theme_cinema"), ("HighContrast", "theme_contrast") })
+		{
+			bool active = _cfg.ThemePreset == id;
+			MenuItem t = new MenuItem
+			{
+				Header = (active ? "●  " : "    ") + Loc.Get(key),
+				Foreground = active ? new SolidColorBrush(Color.FromRgb(56, 189, 248)) : Brushes.White,
+				Background = new SolidColorBrush(Color.FromRgb(14, 17, 23))
+			};
+			t.Click += (_, _) => { _cfg.ThemePreset = id; _cfg.Save(); ApplyVisualSettings(); };
+			themeMenu.Items.Add(t);
+		}
+		cm.Items.Add(themeMenu);
+		cm.Items.Add(new Separator());
+		AddItem("    " + Loc.Get("tip_settings"), () => BtnSettings_Click(this, new RoutedEventArgs()));
+		AddItem("    " + Loc.Get("tip_minimize"), () => Hide());
+		cm.PlacementTarget = BtnMore;
+		cm.Placement = PlacementMode.Bottom;
+		cm.IsOpen = true;
+	}
+
+	private void BtnDisplayMode_Click(object sender, RoutedEventArgs e)
+	{
+		_cfg.DisplayMode = BtnDisplayMode.IsChecked == true ? "Cinema" : "Feed";
+		_cfg.Save();
+		ApplyVisualSettings();
+		if (_cfg.DisplayMode == "Cinema" && !_mouseInside && !_isHistoryOpen && !_isPaused && !_hasError)
+			AnimateHeaderOpacity(0.0);
+		else
+			AnimateHeaderOpacity(1.0);
+	}
+
+	private string SourceShortLabel()
+	{
+		if (_cfg.AudioSourceId.Equals("mic:default", StringComparison.OrdinalIgnoreCase)) return Loc.Get("src_mic");
+		if (_cfg.AudioSourceId.StartsWith("proc:", StringComparison.OrdinalIgnoreCase))
+		{
+			string proc = _cfg.AudioSourceId.Substring("proc:".Length);
+			if (proc.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase)) return "Roblox";
+			if (proc.Equals("discord_media", StringComparison.OrdinalIgnoreCase)) return "Discord Voice";
+			return proc;
+		}
+		if (_cfg.AudioSourceId=="primary" || _audio.RouteState=="fallback") return Loc.Get("primary");
+		if (_cfg.AudioSourceId.StartsWith("device:")) return _audio.DeviceName ?? Loc.Get("src_system");
+		return Loc.Get("src_system");
+	}
+
+	private string EngineShortLabel()
+	{
+		return _cfg.ResolveEffectiveEngine() switch
+		{
+			"SonioxRealtime" => "Soniox",
+			"GeminiAudio" => "Gemini",
+			"GroqWhisper" => "Groq",
+			"FreeBuiltIn" => Loc.Get("eng_free"),
+			_ => "Nova-3 EU"
+		};
+	}
+
+	private void StartPipeline()
+	{
+		try
+		{
+			// Detach the old destination before the first frame of the new source.
+			_engine.Stop();
+			_session++;
+			_signalStart=_recognized=0;
+			_audio.FocusVocals=_cfg.FocusVocals;
+			_audio.WhisperBoost=_cfg.WhisperBoost;
+			int sampleRate = _audio.Start(_cfg.AudioSourceId);
+			if (SpeechCheck.ConfigurationIssue(_cfg) is string issue) { SetStatus(issue,true); return; }
+			_engine.Start(_cfg, sampleRate,_isPaused);
+			SetStatus(EngineShortLabel() + " · " + SourceShortLabel(), isErr: false);
+		}
+		catch (Exception ex)
+		{
+			SetStatus(_cfg.AudioSourceId.StartsWith("device:") ? Loc.Get("missing_output") :
+				Loc.Get("audio_error_prefix") + ex.GetType().Name, isErr: true);
+		}
+	}
+
+	private void SetStatus(string msg, bool isErr)
+	{
+		if (_hasError && !isErr && msg.EndsWith("…")) return;
+		_hasError = isErr;
+		_lastError = isErr ? msg : "";
+		if (!isErr && !_isPaused)
+		{
+			_baseStatusText = msg.Contains('·') ? msg : (msg + " · " + SourceShortLabel());
+		}
+
+		if (_isPaused)
+		{
+			TxtStatus.Text = Loc.Get("status_paused");
+			StatusDot.Fill = StatusPausedBrush;
+		}
+		else
+		{
+			TxtStatus.Text = isErr ? msg : _baseStatusText;
+			StatusDot.Fill = isErr ? StatusErrBrush : StatusOkBrush;
+		}
+
+		if (isErr)
+		{
+			AnimateHeaderOpacity(1.0);
+		}
+	}
+
+	private bool _showHint;
+	private long _lastCheck, _signalStart, _recognized;
+	private string _lastError="";
+	private void UpdateHint()
+	{
+		long now=Environment.TickCount64;
+		if (now-_lastCheck<150) return;
+		_lastCheck=now;
+		bool signal=_audio.HasSignal;
+		if (!signal || _isPaused) _signalStart=0;
+		else if (_signalStart==0) _signalStart=now;
+		string title=_audio.RouteState switch {
+			_ when _isPaused=>"audio_pause",
+			"waiting"=>"audio_waiting",
+			"unavailable" when _cfg.AudioSourceId.StartsWith("proc:")=>"audio_unavailable",
+			"unavailable"=>"missing_output",
+			_ when _hasError && signal=>"audio_ok",
+			_ when _recognized!=0 && now-_recognized<1800 && !_hasError=>"translating",
+			_ when !signal=>_audio.HasFrames?"audio_quiet":"audio_missing",
+			_ when now-_signalStart<3500=>"audio_ok",
+			_=>"audio_only"
+		};
+		if (PlaceholderPanel.Visibility!=Visibility.Visible)
+		{
+			if(!_hasError && !_isPaused)
+			{
+				string note=title is "waiting" or "audio_waiting" or "audio_unavailable" or "missing_output" ? Loc.Get(title) :
+					signal && now-_signalStart>6000 && now-_recognized>6000 ? Loc.Get("audio_only") :
+					!signal && now-_recognized>4000 ? Loc.Get("audio_quiet") : "";
+				if(note.Length>0) { TxtStatus.Text=note; _showHint=true; }
+				else if(_showHint) { TxtStatus.Text=_baseStatusText; _showHint=false; }
+			}
+			return;
+		}
+		TxtPlaceholder.Text=Loc.Get(title);
+		TxtPlaceholder.Foreground=signal && !_isPaused ? StatusOkBrush : System.Windows.Media.Brushes.LightSteelBlue;
+		TxtHelp.Text=_isPaused ? "" : _hasError ? (signal ? Loc.Get("audio_link") : Loc.Get("audio_hint")) : title switch {
+			"audio_ok"=>Loc.Get("asr_wait"),
+			"audio_only" or "audio_quiet" or "audio_missing"=>Loc.Get("audio_hint"),
+			"waiting"=>SourceShortLabel(),
+			_=>""
+		};
+	}
+
+	private void UpdateVisualizerAndIdleFade()
+	{
+		UpdateHint();
+		float target = _isPaused ? 0f : _audio.CurrentLevel;
+		_smoothLevel = _smoothLevel * 0.62f + target * 0.38f;
+		// B2 fix: skip WPF layout/property invalidations when visualizer height changed by < 0.015px!
+		float b1 = Math.Clamp(3f + _smoothLevel * 7.5f, 3f, 12f);
+		float b2 = Math.Clamp(3f + _smoothLevel * 11f, 3f, 14f);
+		float b3 = Math.Clamp(3f + _smoothLevel * 9f, 3f, 13f);
+		float b4 = Math.Clamp(3f + _smoothLevel * 6.5f, 3f, 11f);
+		if (MathF.Abs(b1 - _lastB1) >= 0.015f) { _lastB1 = b1; Bar1.Height = b1; }
+		if (MathF.Abs(b2 - _lastB2) >= 0.015f) { _lastB2 = b2; Bar2.Height = b2; }
+		if (MathF.Abs(b3 - _lastB3) >= 0.015f) { _lastB3 = b3; Bar3.Height = b3; }
+		if (MathF.Abs(b4 - _lastB4) >= 0.015f) { _lastB4 = b4; Bar4.Height = b4; }
+	}
+
+	private void HandleSubtitleUpdate(SubtitleUpdate upd)
+	{
+		if (upd.UttId <= _clearedThrough) return;
+		if (_hasError && TxtStatus.Text == Loc.Get("mt_error") && upd.TranslatedText.Length>0)
+			SetStatus(_baseStatusText,false);
+
+
+		if (string.IsNullOrWhiteSpace(upd.OriginalText) && string.IsNullOrWhiteSpace(upd.TranslatedText))
+		{
+			return;
+		}
+
+		_recognized=Environment.TickCount64;
+		if (!_slots.TryGetValue(upd.UttId, out UtteranceSlot? slot))
+		{
+			slot = new UtteranceSlot { UttId = upd.UttId };
+			_slots[upd.UttId] = slot;
+			if (_slots.Count > 240)
+			{
+				int oldestKey = _slots.Keys.Min();
+				_slots.Remove(oldestKey);
+			}
+		}
+
+		if (slot.IsFinal && !upd.IsFinal) return;
+		bool bundled=_cfg.ResolveEffectiveEngine()=="SonioxRealtime";
+		bool staleTranslation = !bundled && !upd.IsFinal && upd.TranslatedText.Length > 0 &&
+			slot.OriginalText.Length > 0 && slot.OriginalText != upd.OriginalText;
+		if (staleTranslation && !TranslationEngine.CanExtend(upd.OriginalText,slot.OriginalText)) return;
+		if (upd.SpeakerId >= 0) slot.SpeakerId = upd.SpeakerId;
+		if (!string.IsNullOrWhiteSpace(upd.MetaTag) &&
+		    !upd.MetaTag.Equals("LIVE", StringComparison.OrdinalIgnoreCase) &&
+		    !upd.MetaTag.Equals(Loc.Get("tag_live"), StringComparison.OrdinalIgnoreCase))
+		{
+			slot.MetaTag = upd.MetaTag;
+		}
+		else if (string.IsNullOrWhiteSpace(slot.MetaTag))
+		{
+			slot.MetaTag = upd.MetaTag;
+		}
+		if (!staleTranslation && !string.IsNullOrWhiteSpace(upd.OriginalText) && slot.OriginalText!=upd.OriginalText)
+		{
+			slot.OriginalText=upd.OriginalText;
+			slot.TextSeenAt=Environment.TickCount64;
+			slot.FirstTranslationMs=null;
+			if(!_hasError && !_isPaused && upd.UttId>=_activeUttId) TxtStatus.Text=_baseStatusText;
+		}
+		if (!string.IsNullOrWhiteSpace(upd.TranslatedText))
+		{
+			if (!staleTranslation && !bundled && upd.UttId>=_activeUttId && !_isPaused && !_hasError)
+			{
+				slot.FirstTranslationMs??=slot.TextSeenAt==0 || _cfg.ResolveEffectiveEngine()=="GeminiAudio"
+					? upd.LatencyMs : (int)Math.Max(0,Environment.TickCount64-slot.TextSeenAt);
+				var ms=slot.FirstTranslationMs.Value;
+				string measured=ms<1?"<1":ms.ToString();
+				_showHint=false;
+				TxtStatus.Text=$"{_baseStatusText} · {Loc.Get("lag_label")} {measured} ms";
+			}
+			slot.TranslatedSource = upd.OriginalText;
+			slot.TranslatedText = upd.TranslatedText;
+		}
+		else if (!bundled && slot.TranslatedSource != slot.OriginalText && (upd.IsFinal ||
+			(slot.TranslatedSource.Length>0 && !TranslationEngine.CanExtend(slot.TranslatedSource,slot.OriginalText))))
+		{
+			// A failed correction must never leave the old translation attached to new words.
+			slot.TranslatedText = _cfg.ShowOriginal ? "" : slot.OriginalText;
+			slot.TranslatedSource="";
+			if (slot.HistoryRef != null) slot.HistoryRef.TranslatedText=slot.TranslatedText;
+		}
+		if (upd.IsFinal) {
+			slot.IsFinal = true;
+			if (!_cfg.ShowOriginal && slot.TranslatedText.Length==0) slot.TranslatedText=slot.OriginalText;
+		}
+
+		// Never flash an empty bubble if ShowOriginal is off and translation hasn't returned yet (~120ms)
+		if (!_cfg.ShowOriginal && string.IsNullOrWhiteSpace(slot.TranslatedText) && slot.HistoryRef == null)
+		{
+			return;
+		}
+
+		// When a newer utterance arrives, mark the previous active row as settled (it STAYS visible right above!)
+		if (upd.UttId > _activeUttId)
+		{
+			if (_activeUttId >= 0 && _slots.TryGetValue(_activeUttId, out UtteranceSlot? prevSlot) && prevSlot.HistoryRef != null)
+			{
+				prevSlot.HistoryRef.IsActive = false;
+			}
+			_activeUttId = upd.UttId;
+		}
+
+		EnsureHistoryRow(slot, isActive: slot.UttId == _activeUttId);
+
+		if (_history.Count > 0 && FeedScroll.Visibility != Visibility.Visible)
+		{
+			PlaceholderPanel.Visibility = Visibility.Collapsed;
+			FeedScroll.Visibility = Visibility.Visible;
+		}
+
+		if (!_userScrolledUp)
+		{
+			FeedScroll.ScrollToEnd();
+			Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+			{
+				if (!_userScrolledUp) FeedScroll.ScrollToEnd();
+			});
+			BtnJumpLatest.Visibility = Visibility.Collapsed;
+		}
+		else
+		{
+			BtnJumpLatest.Visibility = Visibility.Visible;
+		}
+	}
+
+	private void FeedScroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
+	{
+		if (FeedScroll.Visibility != Visibility.Visible || FeedScroll.ScrollableHeight <= 12.0)
+		{
+			_userScrolledUp = false;
+			BtnJumpLatest.Visibility = Visibility.Collapsed;
+			return;
+		}
+		// Only treat scroll position changes as manual user scrolling when layout extent did not just grow!
+		if (Math.Abs(e.ExtentHeightChange) < 0.5)
+		{
+			bool nearBottom = FeedScroll.VerticalOffset >= (FeedScroll.ScrollableHeight - 24.0);
+			_userScrolledUp = !nearBottom;
+		}
+		else if (!_userScrolledUp)
+		{
+			FeedScroll.ScrollToEnd();
+		}
+		BtnJumpLatest.Visibility = _userScrolledUp ? Visibility.Visible : Visibility.Collapsed;
+	}
+
+	private void BtnJumpLatest_Click(object sender, RoutedEventArgs e)
+	{
+		_userScrolledUp = false;
+		FeedScroll.ScrollToEnd();
+		BtnJumpLatest.Visibility = Visibility.Collapsed;
+	}
+
+	private string FormatMetaTag(int speakerId, string rawMeta)
+	{
+		if (speakerId >= 0 && _speakerNames.TryGetValue(speakerId, out string? custom) && !string.IsNullOrWhiteSpace(custom))
+		{
+			int dot = rawMeta.IndexOf('·');
+			return dot >= 0 ? $"{custom} {rawMeta[dot..]}" : custom;
+		}
+		return rawMeta;
+	}
+
+	private void EnsureHistoryRow(UtteranceSlot slot, bool isActive)
+	{
+		string displayMeta = FormatMetaTag(slot.SpeakerId, slot.MetaTag);
+		if (slot.HistoryRef != null)
+		{
+			slot.HistoryRef.SpeakerId = slot.SpeakerId;
+			slot.HistoryRef.MetaTag = displayMeta;
+			slot.HistoryRef.IsFinal = slot.IsFinal;
+			slot.HistoryRef.IsActive = isActive;
+			slot.HistoryRef.OriginalOnTop = _cfg.OriginalOnTop;
+			slot.HistoryRef.IsCinemaMode = _cfg.DisplayMode == "Cinema";
+			slot.HistoryRef.ThemePreset = _cfg.ThemePreset;
+			if (_cfg.DisplayMode != "Cinema") slot.HistoryRef.ShowWhenInactive = _cfg.ShowPreviousLine;
+			if (!string.IsNullOrWhiteSpace(slot.OriginalText)) slot.HistoryRef.OriginalText = slot.OriginalText;
+			if (!string.IsNullOrWhiteSpace(slot.TranslatedText)) slot.HistoryRef.TranslatedText = slot.TranslatedText;
+			return;
+		}
+
+		HistoryRow row = new HistoryRow
+		{
+			UttId = slot.UttId,
+			SpeakerId = slot.SpeakerId,
+			TimeStr = DateTime.Now.ToString("HH:mm:ss"),
+			MetaTag = displayMeta,
+			OriginalText = slot.OriginalText,
+			TranslatedText = slot.TranslatedText,
+			IsFinal = slot.IsFinal,
+			IsActive = isActive,
+			ShowOriginal = _cfg.ShowOriginal,
+			OriginalOnTop = _cfg.OriginalOnTop,
+			IsCinemaMode = _cfg.DisplayMode == "Cinema",
+			ThemePreset = _cfg.ThemePreset,
+			ShowWhenInactive = _cfg.ShowPreviousLine,
+			FontSize = _cfg.FontSize
+		};
+		slot.HistoryRef = row;
+		int index=_history.Count;
+		while (index>0 && _history[index-1].UttId > row.UttId) index--;
+		_history.Insert(index,row);
+
+		while (_history.Count > 200)
+		{
+			_history.RemoveAt(0);
+		}
+		if (_cfg.DisplayMode == "Cinema") ApplyCinemaVisibility();
+
+		TxtHistoryCount.Text = $"· {_history.Count} {Loc.Get("history_unit")}";
+	}
+
+	private void SpeakerPill_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+	{
+		e.Handled = true;
+		if (_isLocked || sender is not FrameworkElement fe || fe.DataContext is not HistoryRow row || row.SpeakerId < 0) return;
+		_renamingSpeakerId = row.SpeakerId;
+		TxtSpeakerRename.Text = _speakerNames.TryGetValue(row.SpeakerId, out string? existing) ? existing : $"S{row.SpeakerId + 1}";
+		SpeakerRenamePopup.PlacementTarget = fe;
+		SpeakerRenamePopup.IsOpen = true;
+		TxtSpeakerRename.Focus();
+		TxtSpeakerRename.SelectAll();
+	}
+
+	private void TxtSpeakerRename_KeyDown(object sender, KeyEventArgs e)
+	{
+		if (e.Key == Key.Enter) { SaveSpeakerRename(); e.Handled = true; }
+		else if (e.Key == Key.Escape) { SpeakerRenamePopup.IsOpen = false; e.Handled = true; }
+	}
+
+	private void BtnSpeakerRenameSave_Click(object sender, RoutedEventArgs e) => SaveSpeakerRename();
+
+	private void SaveSpeakerRename()
+	{
+		SpeakerRenamePopup.IsOpen = false;
+		if (_renamingSpeakerId < 0) return;
+		string name = (TxtSpeakerRename.Text ?? "").Trim();
+		if (name.Length > 20) name = name[..20];
+		if (name.Length == 0) _speakerNames.Remove(_renamingSpeakerId);
+		else _speakerNames[_renamingSpeakerId] = name;
+		foreach (HistoryRow r in _history.Where(x => x.SpeakerId == _renamingSpeakerId))
+		{
+			string baseMeta = _slots.TryGetValue(r.UttId, out var slot) ? slot.MetaTag : r.MetaTag;
+			int dot = baseMeta.IndexOf('·');
+			string langSuffix = dot >= 0 ? " " + baseMeta[dot..] : "";
+			r.MetaTag = (name.Length > 0 ? name : $"S{_renamingSpeakerId + 1}") + langSuffix;
+		}
+		_renamingSpeakerId = -1;
+	}
+
+	private async void CopyTextWithToast(string text)
+	{
+		if (string.IsNullOrWhiteSpace(text)) return;
+		try
+		{
+			Clipboard.SetText(text);
+			string prev = TxtStatus.Text;
+			TxtStatus.Text = $"{_baseStatusText} · {Loc.Get("row_copied")}";
+			await System.Threading.Tasks.Task.Delay(1100);
+			if (TxtStatus.Text.EndsWith(Loc.Get("row_copied"))) TxtStatus.Text = prev;
+		}
+		catch
+		{
+		}
+	}
+
+	private void SubtitleRow_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+	{
+		if (_isLocked || sender is not FrameworkElement fe || fe.DataContext is not HistoryRow row) return;
+		string copy = !string.IsNullOrWhiteSpace(row.TranslatedText) ? row.TranslatedText : row.OriginalText;
+		CopyTextWithToast(copy);
+	}
+
+	private void SubtitleRow_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+	{
+		if (_isLocked || sender is not FrameworkElement fe || fe.DataContext is not HistoryRow row) return;
+		e.Handled = true;
+		ContextMenu cm = new ContextMenu
+		{
+			Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)),
+			BorderBrush = new SolidColorBrush(Color.FromArgb(64, 255, 255, 255)),
+			Foreground = Brushes.White
+		};
+		void Add(string label, string text)
+		{
+			if (string.IsNullOrWhiteSpace(text)) return;
+			MenuItem mi = new MenuItem { Header = label, Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromRgb(14, 17, 23)) };
+			mi.Click += (_, _) => CopyTextWithToast(text);
+			cm.Items.Add(mi);
+		}
+		Add(Loc.Get("copy_tr"), row.TranslatedText);
+		Add(Loc.Get("copy_orig"), row.OriginalText);
+		Add(Loc.Get("copy_both"), $"{row.OriginalText}\n{row.TranslatedText}".Trim());
+		cm.PlacementTarget = fe;
+		cm.IsOpen = true;
+	}
+
+	private void TxtHistorySearch_TextChanged(object sender, TextChangedEventArgs e)
+	{
+		TxtHistorySearchPlaceholder.Visibility = string.IsNullOrEmpty(TxtHistorySearch.Text) ? Visibility.Visible : Visibility.Collapsed;
+		_historyView?.Refresh();
+	}
+
+	private void Window_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+	{
+		_mouseInside = true;
+		AnimateHeaderOpacity(1.0);
+	}
+
+	private void Window_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+	{
+		_mouseInside = false;
+		if (!_isHistoryOpen && !_isPaused && !_hasError && !_isLocked)
+		{
+			AnimateHeaderOpacity(_cfg.DisplayMode == "Cinema" ? 0.0 : 0.24);
+		}
+	}
+
+	private void AnimateHeaderOpacity(double to)
+	{
+		DoubleAnimation anim = new DoubleAnimation(to, TimeSpan.FromMilliseconds(180))
+		{
+			EasingFunction = new QuadraticEase()
+		};
+		HoverToolbar.BeginAnimation(UIElement.OpacityProperty, anim);
+	}
+
+	private void GlassRoot_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+	{
+		if (_isLocked || e.LeftButton != MouseButtonState.Pressed) return;
+		try
+		{
+			DragMove();
+			SnapToScreenEdges();
+			SaveBounds();
+		}
+		catch
+		{
+		}
+	}
+
+	private void SnapToScreenEdges()
+	{
+		const double snapPx = 18.0;
+		Rect wa = SystemParameters.WorkArea;
+		double centerX = wa.Left + (wa.Width - Width) / 2.0;
+		if (Math.Abs(Left - wa.Left) <= snapPx) Left = wa.Left;
+		else if (Math.Abs((Left + Width) - wa.Right) <= snapPx) Left = wa.Right - Width;
+		else if (Math.Abs(Left - centerX) <= snapPx) Left = centerX;
+
+		if (Math.Abs(Top - wa.Top) <= snapPx) Top = wa.Top;
+		else if (Math.Abs((Top + Height) - wa.Bottom) <= snapPx) Top = wa.Bottom - Height;
+	}
+
+	private void ResizeRight_DragDelta(object sender, DragDeltaEventArgs e)
+	{
+		if (_isLocked) return;
+		Width = Math.Clamp(Width + e.HorizontalChange, MinWidth, 1600.0);
+		SaveBounds();
+	}
+
+	private void ResizeLeft_DragDelta(object sender, DragDeltaEventArgs e)
+	{
+		if (_isLocked) return;
+		double nextW = Math.Clamp(Width - e.HorizontalChange, MinWidth, 1600.0);
+		Left += Width - nextW;
+		Width = nextW;
+		SaveBounds();
+	}
+
+	private void ResizeBottom_DragDelta(object sender, DragDeltaEventArgs e)
+	{
+		if (_isLocked) return;
+		double minH = _isHistoryOpen ? (MinHeight + DrawerExtraHeight) : MinHeight;
+		Height = Math.Clamp(Height + e.VerticalChange, minH, _isHistoryOpen ? 680.0 : 640.0);
+		_collapsedHeight = _isHistoryOpen ? (Height - DrawerExtraHeight) : Height;
+		SaveBounds();
+	}
+
+	private void ResizeCorner_DragDelta(object sender, DragDeltaEventArgs e)
+	{
+		ResizeRight_DragDelta(sender, e);
+		ResizeBottom_DragDelta(sender, e);
+	}
+
+	private void SaveBounds()
+	{
+		_cfg.BarX = Left;
+		_cfg.BarY = Top;
+		_cfg.BarW = Width;
+		_cfg.BarH = _collapsedHeight;
+		_cfg.Save();
+	}
+
+	private void BtnToggleHistory_Click(object sender, RoutedEventArgs e)
+	{
+		_isHistoryOpen = BtnToggleHistory.IsChecked == true;
+		HistoryDrawer.Visibility = _isHistoryOpen ? Visibility.Visible : Visibility.Collapsed;
+		Height = _isHistoryOpen ? (_collapsedHeight + DrawerExtraHeight) : _collapsedHeight;
+		if (_isHistoryOpen)
+		{
+			AnimateHeaderOpacity(1.0);
+			FeedScroll.ScrollToEnd();
+		}
+		else if (!_mouseInside)
+		{
+			AnimateHeaderOpacity(0.24);
+		}
+	}
+
+	private void BtnFontDown_Click(object sender, RoutedEventArgs e)
+	{
+		_cfg.FontSize = Math.Clamp(_cfg.FontSize - 1, 13, 32);
+		_cfg.Save();
+		ApplyVisualSettings();
+	}
+
+	private void BtnFontUp_Click(object sender, RoutedEventArgs e)
+	{
+		_cfg.FontSize = Math.Clamp(_cfg.FontSize + 1, 13, 32);
+		_cfg.Save();
+		ApplyVisualSettings();
+	}
+
+	private void BtnLock_Click(object sender, RoutedEventArgs e) => ToggleClickThrough();
+
+	private void ToggleClickThrough()
+	{
+		_isLocked = !_isLocked;
+		BtnLock.IsChecked = _isLocked;
+		ToolbarButtons.Visibility = _isLocked ? Visibility.Collapsed : Visibility.Visible;
+		LockedBadge.Visibility = _isLocked ? Visibility.Visible : Visibility.Collapsed;
+		Win32Helper.SetOverlayStyle(this, _isLocked);
+		AnimateHeaderOpacity(_isLocked ? 0.38 : 1.0);
+	}
+
+	private void BtnPause_Click(object sender, RoutedEventArgs e) => TogglePause();
+
+	private void TogglePause()
+	{
+		_isPaused = !_isPaused;
+		_engine.IsPaused = _isPaused;
+		BtnPause.IsChecked = _isPaused;
+		PauseIcon.Data = Geometry.Parse(_isPaused ? "M4,2.5 L11.5,7 L4,11.5 Z" : "M4.5,3 L4.5,11 M9.5,3 L9.5,11");
+		SetStatus(_hasError ? _lastError : _baseStatusText, _hasError);
+		if (_isPaused) AnimateHeaderOpacity(1.0);
+	}
+
+	private void ToggleVisibility()
+	{
+		if (IsVisible)
+		{
+			Hide();
+		}
+		else
+		{
+			Show();
+			Win32Helper.KeepTopMost(this);
+		}
+	}
+
+	private void BtnSettings_Click(object sender, RoutedEventArgs e)
+	{
+		if (_isSettingsOpen) return;
+		_isSettingsOpen = true;
+		try
+		{
+			if (_isLocked) ToggleClickThrough();
+
+			SettingsWindow dlg = new SettingsWindow(_cfg, isStartup: false);
+			if (dlg.ShowDialog() == true)
+			{
+				bool restartPipeline =
+					_cfg.SourceIso != dlg.ResultSettings.SourceIso ||
+					_cfg.TargetIso != dlg.ResultSettings.TargetIso ||
+					_cfg.EngineName != dlg.ResultSettings.EngineName ||
+					_cfg.DeepgramKeyOrUrl != dlg.ResultSettings.DeepgramKeyOrUrl ||
+					_cfg.SonioxKey != dlg.ResultSettings.SonioxKey ||
+					_cfg.GeminiKey != dlg.ResultSettings.GeminiKey ||
+					_cfg.GroqKey != dlg.ResultSettings.GroqKey ||
+					_cfg.DeepLKey != dlg.ResultSettings.DeepLKey ||
+					_cfg.AudioSourceId != dlg.ResultSettings.AudioSourceId ||
+					_cfg.FocusVocals != dlg.ResultSettings.FocusVocals ||
+					_cfg.WhisperBoost != dlg.ResultSettings.WhisperBoost ||
+					_cfg.NaturalColloquial != dlg.ResultSettings.NaturalColloquial ||
+					_cfg.UseSmallWhisperModel != dlg.ResultSettings.UseSmallWhisperModel;
+
+				bool customNamesOnly = !restartPipeline && _cfg.CustomNames != dlg.ResultSettings.CustomNames;
+
+				_cfg = dlg.ResultSettings;
+				Loc.Current = _cfg.UiLanguage;
+				_cfg.BarX = Left;
+				_cfg.BarY = Top;
+				_cfg.BarW = Width;
+				_cfg.BarH = _collapsedHeight;
+				_cfg.Save();
+
+				_translator.Configure(_cfg);
+				ApplyLocalization();
+				ApplyVisualSettings();
+
+				if (restartPipeline)
+				{
+					StartPipeline();
+				}
+				else if (customNamesOnly)
+				{
+					_engine.UpdateCustomNames(_cfg.CustomNames);
+				}
+			}
+		}
+		finally
+		{
+			_isSettingsOpen = false;
+			Win32Helper.KeepTopMost(this);
+		}
+	}
+
+	private string BuildTranscriptText()
+	{
+		StringBuilder sb = new StringBuilder();
+		foreach (HistoryRow item in _history)
+		{
+			sb.Append($"[{item.TimeStr}] ({item.MetaTag}) ");
+			if (!string.IsNullOrWhiteSpace(item.OriginalText))
+			{
+				sb.Append($"{item.OriginalText} -> ");
+			}
+			sb.AppendLine(item.TranslatedText);
+		}
+		return sb.ToString();
+	}
+
+	private async void BtnCopyHistory_Click(object sender, RoutedEventArgs e)
+	{
+		if (_history.Count == 0) return;
+		try
+		{
+			System.Windows.Clipboard.SetText(BuildTranscriptText());
+			BtnCopyHistory.Content = Loc.Get("btn_copied");
+			await System.Threading.Tasks.Task.Delay(1200);
+			BtnCopyHistory.Content = Loc.Get("btn_copy");
+		}
+		catch
+		{
+		}
+	}
+
+	private void BtnSaveHistory_Click(object sender, RoutedEventArgs e)
+	{
+		if (_history.Count == 0) return;
+		try
+		{
+			Microsoft.Win32.SaveFileDialog sfd = new Microsoft.Win32.SaveFileDialog
+			{
+				Filter = Loc.Get("save_txt_filter"),
+				FileName = $"CanliCeviri_{DateTime.Now:yyyyMMdd_HHmm}.txt"
+			};
+			if (sfd.ShowDialog() == true)
+			{
+				File.WriteAllText(sfd.FileName, BuildTranscriptText(), Encoding.UTF8);
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	private void BtnClearHistory_Click(object sender, RoutedEventArgs e)
+	{
+		if (_slots.Count > 0) _clearedThrough = Math.Max(_clearedThrough, _slots.Keys.Max());
+		_history.Clear();
+		_slots.Clear();
+		_activeUttId = -1;
+		_userScrolledUp = false;
+		TxtHistoryCount.Text = $"· 0 {Loc.Get("history_unit")}";
+		BtnJumpLatest.Visibility = Visibility.Collapsed;
+		FeedScroll.Visibility = Visibility.Collapsed;
+		PlaceholderPanel.Visibility = Visibility.Visible;
+	}
+
+	private void BtnMinimize_Click(object sender, RoutedEventArgs e) => Hide();
+
+	private void BtnClose_Click(object sender, RoutedEventArgs e)
+	{
+		Close();
+		System.Windows.Application.Current.Shutdown();
+	}
+
+	private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+	{
+		if (_trayIcon != null && _trayIcon.HandleMessage(msg, lParam))
+		{
+			handled = true;
+			return IntPtr.Zero;
+		}
+		if (msg == Win32Helper.WM_HOTKEY)
+		{
+			switch (((IntPtr)wParam).ToInt32())
+			{
+				case Win32Helper.HOTKEY_HIDE:
+					ToggleVisibility();
+					handled = true;
+					break;
+				case Win32Helper.HOTKEY_PAUSE:
+					TogglePause();
+					handled = true;
+					break;
+				case Win32Helper.HOTKEY_LOCK:
+					ToggleClickThrough();
+					handled = true;
+					break;
+			}
+		}
+		return IntPtr.Zero;
+	}
+
+	private void SetupTrayIcon()
+	{
+		nint handle = new WindowInteropHelper(this).Handle;
+		_trayIcon = new Win32TrayIcon(handle, Loc.Get("tray_tooltip"));
+		RebuildTrayMenu();
+		_trayIcon.DoubleClicked += () => Dispatcher.Invoke(() =>
+		{
+			Show();
+			Win32Helper.KeepTopMost(this);
+		});
+	}
+
+	private void RebuildTrayMenu()
+	{
+		if (_trayIcon == null) return;
+		_trayIcon.UpdateTooltip(Loc.Get("tray_tooltip"));
+		_trayIcon.SetMenuItems(new (string?, Action?)[]
+		{
+			(Loc.Get("tray_show"), () => Dispatcher.Invoke(ToggleVisibility)),
+			(Loc.Get("tray_lock"), () => Dispatcher.Invoke(ToggleClickThrough)),
+			(Loc.Get("tray_pause"), () => Dispatcher.Invoke(TogglePause)),
+			(Loc.Get("tray_settings"), () => Dispatcher.Invoke(() =>
+			{
+				Show();
+				BtnSettings_Click(this, new RoutedEventArgs());
+			})),
+			(null, null),
+			(Loc.Get("tray_exit"), () => Dispatcher.Invoke(() =>
+			{
+				Close();
+				System.Windows.Application.Current.Shutdown();
+			}))
+		});
+	}
+
+	private void OverlayWindow_Closing(object? sender, CancelEventArgs e)
+	{
+		_uiTimer.Stop();
+		_topMostTimer.Stop();
+		SaveBounds();
+		try
+		{
+			nint handle = new WindowInteropHelper(this).Handle;
+			Win32Helper.UnregisterHotKey(handle, Win32Helper.HOTKEY_HIDE);
+			Win32Helper.UnregisterHotKey(handle, Win32Helper.HOTKEY_PAUSE);
+			Win32Helper.UnregisterHotKey(handle, Win32Helper.HOTKEY_LOCK);
+			_hwndSource?.RemoveHook(WndProc);
+		}
+		catch
+		{
+		}
+		_audio.Dispose();
+		_engine.Dispose();
+		_translator.Dispose();
+		if (_trayIcon != null)
+		{
+			_trayIcon.Dispose();
+			_trayIcon = null;
+		}
+	}
+}

@@ -1,0 +1,13 @@
+﻿bin/
+obj/
+*.user
+*.suo
+*.log
+*.exe
+*.zip
+*.png
+*.tmp
+ggml-*.bin
+native_vcrt/
+settings.json
+.vs/

@@ -1,0 +1,619 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace CanliCeviri;
+
+public partial class SettingsWindow : Window
+{
+	private sealed record EngineModeOption(string Id, string Label)
+	{
+		public override string ToString() => Label;
+	}
+
+	private bool _initializing = true;
+	private readonly bool _isStartup;
+	private readonly System.Windows.Threading.DispatcherTimer _previewTimer = new(){ Interval=TimeSpan.FromMilliseconds(75) };
+	private AudioCapture? _preview;
+	private int _previewVersion;
+	private bool _closed;
+	private double _shownLevel;
+	private long _previewSince;
+	private UpdateInfo? _pendingUpdate;
+
+	private void PreviewSelected()
+	{
+		// Always begin on a dispatcher callback, even on programmatic selection changes.
+		if (!_closed && IsLoaded) Dispatcher.BeginInvoke(StartPreview);
+	}
+	private async void StartPreview()
+	{
+		if(_closed || !IsLoaded || CmbAudio.SelectedItem is not AudioSourceOption selected) return;
+		int version=++_previewVersion;
+		_previewTimer.Stop();
+		var old=_preview;
+		_preview=null;
+		_shownLevel=SignalFill.Width=0;
+		SignalLabel.Text=Loc.Get("checking_audio");
+		SignalLabel.Foreground=Brushes.LightSlateGray;
+		if(old!=null) await Task.Run(old.Dispose);
+		await Task.Delay(130);
+		if(version!=_previewVersion || _closed) return;
+		var input=new AudioCapture{FocusVocals=ChkFocus.IsChecked==true, WhisperBoost=ChkWhisper.IsChecked==true};
+		try
+		{
+			// Meter only. No engine attachment or recording.
+			await Task.Run(()=>input.Start(selected.Id));
+			if(version!=_previewVersion || _closed) { await Task.Run(input.Dispose); return; }
+			_preview=input;
+			_previewSince=Environment.TickCount64;
+			_previewTimer.Start();
+			UpdateMeter();
+		}
+		catch
+		{
+			input.Dispose();
+			if(version==_previewVersion && !_closed) SignalLabel.Text=Loc.Get("missing_output");
+		}
+	}
+
+	private void UpdateMeter()
+	{
+		var input=_preview;
+		if(input==null) return;
+		_shownLevel=Math.Max(input.CurrentLevel,_shownLevel*.74);
+		SignalFill.Width=112*_shownLevel;
+		string key=input.RouteState switch {
+			"waiting"=>"audio_waiting",
+			"unavailable"=>CmbAudio.SelectedItem is AudioSourceOption a && a.Id.StartsWith("proc:") ? "audio_unavailable" : "missing_output",
+			_ when input.HasSignal=>"audio_ok",
+			_ when Environment.TickCount64-_previewSince<900=>"checking_audio",
+			_ when input.HasFrames=>"audio_quiet",
+			_=>"audio_missing"
+		};
+		SignalLabel.Foreground=input.HasSignal ? SignalFill.Background : Brushes.LightSteelBlue;
+		SignalLabel.Text=Loc.Get(key)+(input.RouteState=="fallback"?" · "+Loc.Get("primary"):"");
+	}
+
+	public AppSettings ResultSettings { get; private set; }
+
+	private string CurrentUiLang
+	{
+		get
+		{
+			if (RbUiTr.IsChecked == true) return "tr";
+			if (RbUiFr.IsChecked == true) return "fr";
+			return "en";
+		}
+	}
+
+	private string SelectedEngineModeId => (CmbEngineMode.SelectedItem as EngineModeOption)?.Id ?? "Auto";
+
+	public SettingsWindow(AppSettings current, bool isStartup)
+	{
+		_isStartup = isStartup;
+		InitializeComponent();
+		MaxHeight = SystemParameters.WorkArea.Height;
+
+		ResultSettings = new AppSettings
+		{
+			UiLanguage = current.UiLanguage,
+			SourceIso = current.SourceIso,
+			TargetIso = current.TargetIso,
+			CustomNames = current.CustomNames ?? "",
+			ThemePreset = current.ThemePreset ?? "Carbon",
+			DisplayMode = current.DisplayMode ?? "Feed",
+			OriginalOnTop = current.OriginalOnTop,
+			UseSmallWhisperModel = current.UseSmallWhisperModel,
+			AutoCheckUpdates = current.AutoCheckUpdates,
+			EngineName = current.EngineName,
+			DeepgramKeyOrUrl = current.DeepgramKeyOrUrl,
+			SonioxKey = current.SonioxKey,
+			GeminiKey = current.GeminiKey,
+			GroqKey = current.GroqKey,
+			DeepLKey = current.DeepLKey,
+			AudioSourceId = current.AudioSourceId,
+			FocusVocals = current.FocusVocals,
+			WhisperBoost = current.WhisperBoost,
+			ShowOriginal = current.ShowOriginal,
+			ShowPreviousLine = current.ShowPreviousLine,
+			AskOnStartup = current.AskOnStartup,
+			NaturalColloquial = current.NaturalColloquial,
+			FontSize = current.FontSize,
+			OpacityPct = current.OpacityPct,
+			BarX = current.BarX,
+			BarY = current.BarY,
+			BarW = current.BarW,
+			BarH = current.BarH
+		};
+
+		Loc.Current = ResultSettings.UiLanguage;
+		switch (Loc.Current)
+		{
+			case "tr": RbUiTr.IsChecked = true; break;
+			case "fr": RbUiFr.IsChecked = true; break;
+			default: RbUiEn.IsChecked = true; break;
+		}
+
+		PwdDg.Text = ResultSettings.DeepgramKeyOrUrl ?? "";
+		PwdGroq.Text = ResultSettings.GroqKey ?? "";
+		PwdDeepL.Text = ResultSettings.DeepLKey ?? "";
+		PwdSoniox.Text = ResultSettings.SonioxKey ?? "";
+		PwdGemini.Text = ResultSettings.GeminiKey ?? "";
+		TxtCustomNames.Text = ResultSettings.CustomNames ?? "";
+		switch (ResultSettings.ThemePreset)
+		{
+			case "CinemaGlass": RbThemeCinema.IsChecked = true; break;
+			case "HighContrast": RbThemeContrast.IsChecked = true; break;
+			default: RbThemeCarbon.IsChecked = true; break;
+		}
+		ChkTrOnTop.IsChecked = !ResultSettings.OriginalOnTop;
+		ChkUseSmall.IsChecked = ResultSettings.UseSmallWhisperModel;
+		RefreshSmallModelUi();
+
+		BindLanguageCombos(ResultSettings.SourceIso, ResultSettings.TargetIso);
+		BindEngineModeCombo(ResultSettings.EngineName);
+		RefreshAudioSources(ResultSettings.AudioSourceId);
+
+		SldOpacity.Value = ResultSettings.OpacityPct;
+		SldFont.Value = ResultSettings.FontSize;
+		TxtOpacityVal.Text = $"{ResultSettings.OpacityPct}%";
+		TxtFontVal.Text = $"{ResultSettings.FontSize} px";
+		ChkShowOriginal.IsChecked = ResultSettings.ShowOriginal;
+		ChkFocus.IsChecked=ResultSettings.FocusVocals;
+		ChkFocus.Click+=(_,_)=>PreviewSelected();
+		ChkWhisper.IsChecked=ResultSettings.WhisperBoost;
+		ChkWhisper.Click+=(_,_)=>PreviewSelected();
+		ChkSlang.IsChecked=ResultSettings.NaturalColloquial;
+		ChkShowPrevious.IsChecked = ResultSettings.ShowPreviousLine;
+		ChkAskStartup.IsChecked = ResultSettings.AskOnStartup;
+
+		_initializing = false;
+		ApplyLocalization();
+		RefreshEngineSummary();
+		_previewTimer.Tick+=(_,_)=>UpdateMeter();
+		Loaded+=(_,_)=>{
+			PreviewSelected();
+			if (ResultSettings.AutoCheckUpdates)
+			{
+				_ = Task.Run(async () =>
+				{
+					UpdateInfo? info = await UpdateService.CheckLatestAsync().ConfigureAwait(false);
+					if (info != null && !_closed)
+						_ = Dispatcher.BeginInvoke(() => {
+							_pendingUpdate = info;
+							TxtUpdateMsg.Text = string.Format(Loc.Get("upd_available"), info.TagName);
+							BtnUpdateNow.Content = Loc.Get("upd_btn");
+							UpdateBanner.Visibility = Visibility.Visible;
+						});
+				});
+			}
+		};
+		CmbAudio.SelectionChanged+=(_,_)=>PreviewSelected();
+		CmbSource.SelectionChanged+=(_,_)=>RefreshEngineSummary();
+		CmbTarget.SelectionChanged+=(_,_)=>RefreshEngineSummary();
+		Closed+=(_,_)=>{
+			_closed=true;
+			_probe?.Cancel();
+			_previewVersion++;
+			_previewTimer.Stop();
+			_preview?.Dispose();
+			_preview=null;
+		};
+		Closing += (_, _) =>
+		{
+			if (DialogResult != true) Loc.Current = ResultSettings.UiLanguage;
+		};
+	}
+
+	private void BindLanguageCombos(string? preferredSrc, string? preferredTgt)
+	{
+		CmbSource.ItemsSource = null;
+		CmbSource.ItemsSource = LangOption.SourceLanguages;
+		CmbSource.SelectedItem = LangOption.SourceLanguages.FirstOrDefault(x => x.Iso.Equals(preferredSrc, StringComparison.OrdinalIgnoreCase)) ?? LangOption.SourceLanguages[0];
+
+		CmbTarget.ItemsSource = null;
+		CmbTarget.ItemsSource = LangOption.TargetLanguages;
+		CmbTarget.SelectedItem = LangOption.TargetLanguages.FirstOrDefault(x => x.Iso.Equals(preferredTgt, StringComparison.OrdinalIgnoreCase)) ?? LangOption.TargetLanguages[0];
+	}
+
+	private void BindEngineModeCombo(string? preferredId)
+	{
+		List<EngineModeOption> modes = new List<EngineModeOption>
+		{
+			new EngineModeOption("Auto", Loc.Get("mode_auto")),
+			new EngineModeOption("DeepgramNova3", "Deepgram Nova-3 EU"),
+			new EngineModeOption("SonioxRealtime", "Soniox Realtime"),
+			new EngineModeOption("GroqWhisper", "Groq Whisper v3 Turbo"),
+			new EngineModeOption("GeminiAudio", "Google Gemini 3.5 Flash-Lite"),
+			new EngineModeOption("FreeBuiltIn", Loc.Get("mode_free"))
+		};
+		CmbEngineMode.ItemsSource = modes;
+		CmbEngineMode.SelectedItem = modes.FirstOrDefault(m => m.Id.Equals(preferredId, StringComparison.OrdinalIgnoreCase)) ?? modes[0];
+	}
+
+	private void ApplyLocalization()
+	{
+		Title = Loc.Get("win_settings_title");
+		TxtHeaderTitle.Text = Loc.Get("header_title")+"  ·  4.0";
+		Title+=" 4.0";
+		BtnProbe.Content=Loc.Get("probe_button");
+		ProbeNote.Text=Loc.Get("probe_note");
+		TxtHeaderSub.Text = Loc.Get("header_sub");
+		TxtUniversalEnNote.Text = Loc.Get("universal_en_note");
+		LblCustomNames.Text = Loc.Get("lbl_custom_names");
+		TxtCustomNames.ToolTip = Loc.Get("custom_names_tip");
+		LblSmallModel.Text = Loc.Get("lbl_small_model");
+		BtnDownloadSmall.Content = Loc.Get("btn_dl_small");
+		LblThemePreset.Text = Loc.Get("lbl_theme_preset");
+		RbThemeCarbon.Content = Loc.Get("theme_carbon");
+		RbThemeCinema.Content = Loc.Get("theme_cinema");
+		RbThemeContrast.Content = Loc.Get("theme_contrast");
+		LblChkTrOnTop.Text = Loc.Get("lbl_line_order");
+		if (_pendingUpdate != null)
+		{
+			TxtUpdateMsg.Text = string.Format(Loc.Get("upd_available"), _pendingUpdate.TagName);
+			BtnUpdateNow.Content = Loc.Get("upd_btn");
+		}
+		RefreshSmallModelUi();
+		BtnCloseTop.ToolTip = Loc.Get("tip_close");
+		BtnSwapLang.ToolTip = Loc.Get("tip_swap");
+
+		LblSourceLang.Text = Loc.Get("lbl_source_lang");
+		LblTargetLang.Text = Loc.Get("lbl_target_lang");
+		LblAudioSource.Text = Loc.Get("lbl_audio_source");
+		AudioMonitor.ToolTip=Loc.Get("audio_tip");
+		LblFocus.Text=Loc.Get("vocal_focus");
+		FocusRow.ToolTip=Loc.Get("vocal_tip");
+		LblWhisper.Text=Loc.Get("whisper_boost");
+		WhisperRow.ToolTip=Loc.Get("whisper_tip");
+		if(_preview==null) SignalLabel.Text=Loc.Get("checking_audio");
+		BtnRefreshAudio.ToolTip = Loc.Get("tip_refresh_audio");
+
+		LblEngineMode.Text = Loc.Get("lbl_engine_mode");
+		LblKeyDg.Text = Loc.Get("lbl_key_dg");
+		LblKeyGroq.Text = Loc.Get("lbl_key_groq");
+		LblKeyDeepL.Text = Loc.Get("lbl_key_deepl");
+		LblKeySoniox.Text = Loc.Get("lbl_key_soniox");
+		LblKeyGemini.Text = Loc.Get("lbl_key_gemini");
+		TxtApiHint.Text = Loc.Get("api_hint");
+		string pasteTip = Loc.Get("tip_paste");
+		BtnPasteDg.ToolTip = pasteTip;
+		BtnPasteGroq.ToolTip = pasteTip;
+		BtnPasteDeepL.ToolTip = pasteTip;
+		BtnPasteSoniox.ToolTip = pasteTip;
+		BtnPasteGemini.ToolTip = pasteTip;
+
+		BtnToggleApi.Content = Loc.Get("btn_api_keys");
+
+		LblOpacity.Text = Loc.Get("lbl_opacity");
+		LblFontSize.Text = Loc.Get("lbl_font_size");
+		LblChkSlang.Text = Loc.Get("chk_slang");
+		SlangRow.ToolTip = Loc.Get("slang_tip");
+		LblChkShowOrig.Text = Loc.Get("chk_show_orig");
+		LblChkShowPrev.Text = Loc.Get("chk_show_prev");
+		LblChkAskStartup.Text = Loc.Get("chk_ask_startup");
+
+		TxtFooterHotkeys.Text = Loc.Get("footer_hotkeys");
+		BtnTestConn.Content = Loc.Get("btn_test");
+		BtnStart.Content = _isStartup ? Loc.Get("btn_start") : Loc.Get("btn_save");
+		RefreshEngineSummary();
+	}
+
+	private void RefreshEngineSummary()
+	{
+		if (_initializing) return;
+		_probe?.Cancel();
+		ProbeResult.Visibility=Visibility.Collapsed;
+		TxtTestResult.Text="";
+		AppSettings preview = BuildPreviewSettings();
+		string resolved = preview.ResolveEffectiveEngine();
+		bool isAuto = preview.EngineName.Equals("Auto", StringComparison.OrdinalIgnoreCase);
+
+		TxtEngineHeadline.Text = resolved == "FreeBuiltIn"
+			? Loc.Get("lbl_zero_api_badge")
+			: (isAuto ? Loc.Get("engine_auto_title") : Loc.Get("engine_manual_title"));
+
+		string niceEngine = resolved switch
+		{
+			"SonioxRealtime" => "Soniox Realtime",
+			"DeepgramNova3" => $"Deepgram Nova-3 · {preview.DescribeActiveBoost()}",
+			"GroqWhisper" => "Groq Whisper + Llama AI",
+			"GeminiAudio" => "Gemini 3.5 Flash-Lite",
+			_ => Loc.Get("eng_free")
+		};
+
+		TxtEngineActiveDetail.Text = $"{Loc.Get("engine_active_prefix")} {niceEngine}";
+		var issue=SpeechCheck.ConfigurationIssue(preview);
+		ProbeNote.Text=issue ?? Loc.Get("probe_note");
+		ProbeNote.Foreground=issue==null ? Brushes.LightSteelBlue : Brushes.Orange;
+		EngineStatusDot.Fill = new SolidColorBrush(issue != null
+			? Color.FromRgb(251, 191, 36)
+			: Color.FromRgb(52, 211, 153));
+	}
+
+	private void UiLang_Changed(object sender, RoutedEventArgs e)
+	{
+		if (_initializing) return;
+		Loc.Current = CurrentUiLang;
+
+		string? curSrc = (CmbSource.SelectedItem as LangOption)?.Iso ?? ResultSettings.SourceIso;
+		string? curTgt = (CmbTarget.SelectedItem as LangOption)?.Iso ?? ResultSettings.TargetIso;
+		string? curAudio = (CmbAudio.SelectedItem as AudioSourceOption)?.Id ?? ResultSettings.AudioSourceId;
+		string curEng = SelectedEngineModeId;
+
+		_initializing = true;
+		BindLanguageCombos(curSrc, curTgt);
+		BindEngineModeCombo(curEng);
+		RefreshAudioSources(curAudio);
+		_initializing = false;
+
+		ApplyLocalization();
+	}
+
+	private void BtnSwapLang_Click(object sender, RoutedEventArgs e)
+	{
+		string srcIso = (CmbSource.SelectedItem as LangOption)?.Iso ?? "auto";
+		string tgtIso = (CmbTarget.SelectedItem as LangOption)?.Iso ?? "tr";
+		if (srcIso is "auto" or "en+fr" or "enfr-fast")
+		{
+			// Swap Auto -> TR into TR -> EN
+			string nextTgt = tgtIso == "en" ? "tr" : "en";
+			BindLanguageCombos(tgtIso, nextTgt);
+		}
+		else
+		{
+			BindLanguageCombos(tgtIso, srcIso);
+		}
+	}
+
+	private void BtnToggleApi_Click(object sender, RoutedEventArgs e)
+	{
+		ApiDrawer.Visibility = BtnToggleApi.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+	}
+
+	private void CmbEngineMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+	{
+		if (!_initializing) RefreshEngineSummary();
+	}
+
+	private void ApiKey_Changed(object sender, RoutedEventArgs e)
+	{
+		if (!_initializing) RefreshEngineSummary();
+	}
+
+	private void BtnPasteKey_Click(object sender, RoutedEventArgs e)
+	{
+		if (sender is not Button btn || btn.Tag is not string boxName) return;
+		if (FindName(boxName) is not TextBox target) return;
+		try
+		{
+			if (!Clipboard.ContainsText()) return;
+			string clip = (Clipboard.GetText() ?? "").Trim();
+			if (clip.Length == 0) return;
+			target.Text = clip;
+			target.Focus();
+			target.CaretIndex = target.Text.Length;
+		}
+		catch
+		{
+		}
+	}
+
+	private void RefreshAudioSources(string? preferredId)
+	{
+		List<AudioSourceOption> list = AudioCapture.ListSources();
+		if (preferredId!=null && preferredId.StartsWith("proc:",StringComparison.OrdinalIgnoreCase) &&
+			!list.Any(s=>s.Id.Equals(preferredId,StringComparison.OrdinalIgnoreCase)))
+			list.Add(new AudioSourceOption(preferredId,Loc.Get("src_app_prefix")+" "+preferredId[5..],preferredId[5..]));
+		if (preferredId!=null && preferredId.StartsWith("device:",StringComparison.OrdinalIgnoreCase) &&
+			!list.Any(s=>s.Id.Equals(preferredId,StringComparison.OrdinalIgnoreCase)))
+			list.Add(new AudioSourceOption(preferredId,Loc.Get("missing_output"),Loc.Get("missing_output")));
+		CmbAudio.ItemsSource = list;
+		AudioSourceOption? match = list.FirstOrDefault(s => s.Id.Equals(preferredId, StringComparison.OrdinalIgnoreCase));
+		CmbAudio.SelectedItem = match ?? list[0];
+	}
+
+	private void BtnRefreshAudio_Click(object sender, RoutedEventArgs e)
+	{
+		string? preferredId = (CmbAudio.SelectedItem as AudioSourceOption)?.Id;
+		RefreshAudioSources(preferredId);
+	}
+
+	private void Sliders_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+	{
+		if (!_initializing)
+		{
+			TxtOpacityVal.Text = $"{(int)Math.Round(SldOpacity.Value)}%";
+			TxtFontVal.Text = $"{(int)Math.Round(SldFont.Value)} px";
+		}
+	}
+
+	private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+	{
+		if (e.LeftButton == MouseButtonState.Pressed) DragMove();
+	}
+
+	private string CurrentThemePreset =>
+		RbThemeCinema.IsChecked == true ? "CinemaGlass" :
+		RbThemeContrast.IsChecked == true ? "HighContrast" : "Carbon";
+
+	private void RefreshSmallModelUi()
+	{
+		bool hasSmall = LocalWhisperService.IsSmallModelDownloaded;
+		BtnDownloadSmall.Visibility = hasSmall ? Visibility.Collapsed : Visibility.Visible;
+		ChkUseSmall.Visibility = hasSmall ? Visibility.Visible : Visibility.Collapsed;
+		TxtSmallModelStatus.Visibility = hasSmall ? Visibility.Visible : Visibility.Collapsed;
+		if (hasSmall) TxtSmallModelStatus.Text = Loc.Get("lbl_small_ready");
+	}
+
+	private async void BtnDownloadSmall_Click(object sender, RoutedEventArgs e)
+	{
+		BtnDownloadSmall.IsEnabled = false;
+		TxtSmallModelStatus.Visibility = Visibility.Visible;
+		TxtSmallModelStatus.Foreground = Brushes.LightSteelBlue;
+		try
+		{
+			await LocalWhisperService.DownloadSmallModelAsync(
+				(pct, msg) => Dispatcher.BeginInvoke(() => TxtSmallModelStatus.Text = msg),
+				CancellationToken.None);
+			ChkUseSmall.IsChecked = true;
+			TxtSmallModelStatus.Foreground = Brushes.MediumAquamarine;
+			RefreshSmallModelUi();
+		}
+		catch (Exception ex)
+		{
+			TxtSmallModelStatus.Foreground = Brushes.LightSalmon;
+			TxtSmallModelStatus.Text = ex.GetType().Name;
+			BtnDownloadSmall.IsEnabled = true;
+		}
+	}
+
+	private async void BtnUpdateNow_Click(object sender, RoutedEventArgs e)
+	{
+		if (_pendingUpdate == null) return;
+		BtnUpdateNow.IsEnabled = false;
+		bool relaunch = await UpdateService.DownloadAndApplyUpdateAsync(
+			_pendingUpdate,
+			pct => Dispatcher.BeginInvoke(() => BtnUpdateNow.Content = string.Format(Loc.Get("upd_downloading"), pct)),
+			CancellationToken.None);
+		if (relaunch)
+		{
+			DialogResult = false;
+			Application.Current.Shutdown();
+		}
+		else
+		{
+			BtnUpdateNow.Content = Loc.Get("upd_btn");
+			BtnUpdateNow.IsEnabled = true;
+		}
+	}
+
+	private AppSettings BuildPreviewSettings()
+	{
+		return new AppSettings
+		{
+			UiLanguage = CurrentUiLang,
+			SourceIso = (CmbSource.SelectedItem as LangOption)?.Iso ?? "auto",
+			TargetIso = (CmbTarget.SelectedItem as LangOption)?.Iso ?? "tr",
+			CustomNames = (TxtCustomNames.Text ?? "").Trim(),
+			ThemePreset = CurrentThemePreset,
+			DisplayMode = ResultSettings.DisplayMode,
+			OriginalOnTop = ChkTrOnTop.IsChecked != true,
+			UseSmallWhisperModel = ChkUseSmall.IsChecked == true,
+			AutoCheckUpdates = ResultSettings.AutoCheckUpdates,
+			AudioSourceId = (CmbAudio.SelectedItem as AudioSourceOption)?.Id ?? "default",
+			EngineName = SelectedEngineModeId,
+			DeepgramKeyOrUrl = PwdDg.Text.Trim(),
+			GroqKey = PwdGroq.Text.Trim(),
+			DeepLKey = PwdDeepL.Text.Trim(),
+			SonioxKey = PwdSoniox.Text.Trim(),
+			GeminiKey = PwdGemini.Text.Trim(),
+			OpacityPct = (int)Math.Round(SldOpacity.Value),
+			FontSize = (int)Math.Round(SldFont.Value),
+			NaturalColloquial = ChkSlang.IsChecked == true,
+			FocusVocals = ChkFocus.IsChecked == true,
+			WhisperBoost = ChkWhisper.IsChecked == true,
+			ShowOriginal = ChkShowOriginal.IsChecked == true,
+			ShowPreviousLine = ChkShowPrevious.IsChecked == true,
+			AskOnStartup = ChkAskStartup.IsChecked == true,
+			BarX = ResultSettings.BarX,
+			BarY = ResultSettings.BarY,
+			BarW = ResultSettings.BarW,
+			BarH = ResultSettings.BarH
+		};
+	}
+
+	private CancellationTokenSource? _probe;
+	private async void BtnProbe_Click(object sender,RoutedEventArgs e)
+	{
+		if(_probe!=null) return;
+		var cfg=BuildPreviewSettings();
+		using var cts=new CancellationTokenSource();
+		_probe=cts;
+		BtnProbe.IsEnabled=false;
+		ProbeResult.Visibility=Visibility.Visible;
+		ProbeResult.Foreground=Brushes.LightSteelBlue;
+		ProbeResult.Text=Loc.Get("testing_conn");
+		try
+		{
+			var result=await Task.Run(()=>SpeechCheck.Run(cfg,cts.Token));
+			if(cts.IsCancellationRequested || _closed) return;
+			ProbeResult.Foreground=result.ok ? Brushes.MediumAquamarine : Brushes.LightSalmon;
+			ProbeResult.Text=result.message;
+		}
+		catch(OperationCanceledException) { }
+		catch(Exception ex) { if(!_closed) ProbeResult.Text=TranslationEngine.ConnectionFailure(ex); }
+		finally { _probe=null; BtnProbe.IsEnabled=true; }
+	}
+
+	private async void BtnTestConn_Click(object sender, RoutedEventArgs e)
+	{
+		BtnTestConn.IsEnabled = false;
+		TxtTestResult.Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184));
+		TxtTestResult.Text = Loc.Get("testing_conn");
+
+		AppSettings probeCfg = BuildPreviewSettings();
+		string resolved = probeCfg.ResolveEffectiveEngine();
+		try
+		{
+			if (SpeechCheck.ConfigurationIssue(probeCfg) is string issue) {
+				TxtTestResult.Foreground=Brushes.LightSalmon;
+				TxtTestResult.Text=issue;
+				return;
+			}
+			using CancellationTokenSource cts = new CancellationTokenSource(6000);
+			using TranslatorService tr = new TranslatorService();
+
+			Task<(bool Ok, int LatencyMs, string Info)> trTask = tr.TestTranslateAsync(probeCfg, cts.Token);
+			Task<(bool Ok, int LatencyMs, string Info)>? dgTask = resolved == "DeepgramNova3"
+				? TranslationEngine.TestDeepgramAsync(probeCfg.DeepgramKeyOrUrl, cts.Token,probeCfg.SourceIso)
+				: null;
+
+			string errTag = Loc.Get("test_err");
+			if (dgTask != null)
+			{
+				await Task.WhenAll(dgTask, trTask);
+				var dg = await dgTask;
+				var mt = await trTask;
+				bool allOk = dg.Ok && mt.Ok;
+				TxtTestResult.Foreground = new SolidColorBrush(allOk ? Color.FromRgb(52, 211, 153) : Color.FromRgb(248, 113, 113));
+				TxtTestResult.Text = $"{(dg.Ok ? "OK" : errTag)} {dg.Info} · {(mt.Ok ? "OK" : errTag)} {mt.Info}";
+			}
+			else
+			{
+				var mt = await trTask;
+				TxtTestResult.Foreground = new SolidColorBrush(mt.Ok ? Color.FromRgb(52, 211, 153) : Color.FromRgb(248, 113, 113));
+				TxtTestResult.Text = $"{(mt.Ok ? "OK" : errTag)} {mt.Info}";
+			}
+		}
+		catch (Exception ex)
+		{
+			TxtTestResult.Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+			TxtTestResult.Text = Loc.Get("test_err") + ": " + ex.GetType().Name;
+		}
+		finally
+		{
+			BtnTestConn.IsEnabled = true;
+		}
+	}
+
+	private void BtnStart_Click(object sender, RoutedEventArgs e)
+	{
+		ResultSettings = BuildPreviewSettings();
+		Loc.Current = ResultSettings.UiLanguage;
+		DialogResult = true;
+	}
+
+	private void BtnCancel_Click(object sender, RoutedEventArgs e)
+	{
+		Loc.Current = ResultSettings.UiLanguage;
+		DialogResult = false;
+	}
+}

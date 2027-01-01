@@ -1,0 +1,87 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>CanliCeviri</AssemblyName>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <EnableCompressionInSingleFile Condition="'$(SelfContained)' == 'true'">true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+    <DebuggerSupport Condition="'$(Configuration)' == 'Release'">false</DebuggerSupport>
+    <EventSourceSupport Condition="'$(Configuration)' == 'Release'">false</EventSourceSupport>
+    <MetricsSupport Condition="'$(Configuration)' == 'Release'">false</MetricsSupport>
+    <HttpActivityPropagationSupport Condition="'$(Configuration)' == 'Release'">false</HttpActivityPropagationSupport>
+    <MetadataUpdaterSupport Condition="'$(Configuration)' == 'Release'">false</MetadataUpdaterSupport>
+    <Version>4.0.0</Version>
+    <AssemblyVersion>4.0.0.0</AssemblyVersion>
+    <FileVersion>4.0.0.0</FileVersion>
+    <Product>CanliCeviri Live Subtitles</Product>
+    <AssemblyTitle>CanliCeviri Live Subtitles</AssemblyTitle>
+    <Description>Real-time voice translation overlay with embedded Whisper AI and universal English awareness</Description>
+    <Company>CanliCeviri</Company>
+    <Copyright>Copyright (c) 2026 CanliCeviri</Copyright>
+    <NeutralLanguage>en-US</NeutralLanguage>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Probe.pcm" LogicalName="CanliCeviri.Probe.pcm" />
+    <EmbeddedResource Include="ggml-base-q5_1.bin" LogicalName="CanliCeviri.ggml-base-q5_1.bin" Condition="Exists('ggml-base-q5_1.bin') and '$(SelfContained)' == 'true'" />
+    <None Include="native_vcrt\*.dll" Condition="Exists('native_vcrt')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>runtimes\win-x64\%(Filename)%(Extension)</TargetPath>
+    </None>
+    <InternalsVisibleTo Include="Checks" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="Whisper.net" Version="1.9.6" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.6" />
+  </ItemGroup>
+  <Target Name="StripUnusedPublishFiles" AfterTargets="PrepareForBundle" BeforeTargets="GenerateSingleFileBundle">
+    <ItemGroup>
+      <!-- Keep System.Drawing.Primitives, System.Reflection.Metadata, and System.Private.DataContractSerialization
+           because WPF Clipboard / System.Private.Windows.Core directly require them at runtime! -->
+      <FilesToBundle Remove="@(FilesToBundle)" Condition="
+        $([System.String]::Copy('%(FilesToBundle.RelativePath)').Contains('win-arm64')) OR
+        $([System.String]::Copy('%(FilesToBundle.RelativePath)').Contains('win-x86')) OR
+        $([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('System.Windows.Forms')) OR
+        $([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('Microsoft.VisualBasic')) OR
+        $([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('System.Data.')) OR
+        $([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('System.Transactions')) OR
+        $([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('Microsoft.DiaSymReader')) OR
+        $([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('mscordaccore')) OR
+        '%(FilesToBundle.Filename)' == 'mscordbi' OR
+        '%(FilesToBundle.Filename)' == 'createdump' OR
+        '%(FilesToBundle.Filename)' == 'System.Design' OR
+        '%(FilesToBundle.Filename)' == 'System.DirectoryServices' OR
+        '%(FilesToBundle.Filename)' == 'System.Net.Mail' OR
+        '%(FilesToBundle.Filename)' == 'System.Net.HttpListener' OR
+        '%(FilesToBundle.Filename)' == 'System.Net.Quic' OR
+        '%(FilesToBundle.Filename)' == 'System.Net.WebClient' OR
+        '%(FilesToBundle.Filename)' == 'System.Net.Ping' OR
+        '%(FilesToBundle.Filename)' == 'System.Web.HttpUtility' OR
+        '%(FilesToBundle.Filename)' == 'System.Linq.AsyncEnumerable' OR
+        '%(FilesToBundle.Filename)' == 'System.Linq.Parallel' OR
+        '%(FilesToBundle.Filename)' == 'Microsoft.CSharp' OR
+        '%(FilesToBundle.Filename)' == 'System.Diagnostics.EventLog' OR
+        '%(FilesToBundle.Filename)' == 'System.Diagnostics.EventLog.Messages' OR
+        '%(FilesToBundle.Filename)' == 'System.Diagnostics.PerformanceCounter' OR
+        '%(FilesToBundle.Filename)' == 'System.Formats.Tar' OR
+        '%(FilesToBundle.Filename)' == 'System.CodeDom' OR
+        '%(FilesToBundle.Filename)' == 'System.Security.Cryptography.Xml' OR
+        '%(FilesToBundle.Filename)' == 'System.Security.Cryptography.Pkcs' OR
+        '%(FilesToBundle.Filename)' == 'System.IO.Pipes'
+      " />
+    </ItemGroup>
+  </Target>
+</Project>

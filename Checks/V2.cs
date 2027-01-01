@@ -125,6 +125,8 @@ partial class Checks {
     Check(TranslationEngine.IsHallucination("İzlediğiniz için teşekkür ederim.") &&
           TranslationEngine.IsHallucination("Musique") &&
           TranslationEngine.IsHallucination("Merci d’avoir regardé.") &&
+          TranslationEngine.IsHallucination("Natural spoken English.") &&
+          TranslationEngine.IsHallucination("yeah yeah yeah") &&
           !TranslationEngine.IsHallucination("Teşekkür ederim.") &&
           !TranslationEngine.IsHallucination("Wait, I'm right behind you."), "whisper hallucination guard");
 

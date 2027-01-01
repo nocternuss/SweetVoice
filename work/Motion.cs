@@ -90,6 +90,26 @@ internal static class Motion
 		}
 	}
 
+	public static void AnimateWindowExit(UIElement shell, ScaleTransform? scale, Action? onComplete = null)
+	{
+		try
+		{
+			var dur = TimeSpan.FromMilliseconds(135);
+			var fade = new DoubleAnimation(0.0, dur) { EasingFunction = EaseIn };
+			if (onComplete != null) fade.Completed += (_, _) => onComplete();
+			shell.BeginAnimation(UIElement.OpacityProperty, fade);
+			if (scale != null)
+			{
+				scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.968, dur) { EasingFunction = EaseIn });
+				scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.968, dur) { EasingFunction = EaseIn });
+			}
+		}
+		catch
+		{
+			onComplete?.Invoke();
+		}
+	}
+
 	public static void AnimatePanelIn(UIElement panel)
 	{
 		try

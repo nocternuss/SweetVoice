@@ -82,6 +82,12 @@ public static class Win32Helper
 	[DllImport("user32.dll", SetLastError = true)]
 	public static extern bool UnregisterHotKey(nint hWnd, int id);
 
+	private const uint WDA_NONE = 0x00000000;
+	private const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
+
+	[DllImport("user32.dll", SetLastError = true)]
+	private static extern bool SetWindowDisplayAffinity(nint hWnd, uint dwAffinity);
+
 	[DllImport("user32.dll", SetLastError = true)]
 	public static extern bool DestroyIcon(nint hIcon);
 
@@ -145,6 +151,19 @@ public static class Win32Helper
 			{
 				Marshal.FreeHGlobal(ptr);
 			}
+		}
+		catch
+		{
+		}
+	}
+
+	public static void SetCaptureExcluded(Window window, bool exclude)
+	{
+		try
+		{
+			nint handle = new WindowInteropHelper(window).Handle;
+			if (handle == IntPtr.Zero) return;
+			_ = SetWindowDisplayAffinity(handle, exclude ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
 		}
 		catch
 		{

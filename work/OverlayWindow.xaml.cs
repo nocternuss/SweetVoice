@@ -71,13 +71,21 @@ public partial class OverlayWindow : Window
 	private bool _mouseInside;
 	private bool _userScrolledUp;
 	private double _collapsedHeight;
+	private double _expandedWidth;
 	private double _wavePhase;
 	private string _baseStatusText = "Nova-3 EU";
 	private string _lastReplySpokenText = "";
 	private string _lastReplySpokenLang = "en";
+	private int _toastSeq;
+	private int _lockBadgeSeq;
+	private long _lastCrestTick;
+	private bool _crestTinted;
 	private Motion.Spring _levelSpring = Motion.Spring.At(0.0, 26.0);
+	private Motion.Spring _micSpring = Motion.Spring.At(0.0, 28.0);
 	private long _lastSpringTick;
 	private readonly Motion.Spring[] _barSprings = Enumerable.Range(0, 7).Select(i => Motion.Spring.At(i is 3 ? 10.5 : i is 2 or 4 ? 8.0 : i is 1 or 5 ? 5.5 : 3.5, 30.0)).ToArray();
+	private readonly float[] _lastMicBars = new float[3];
+	private Border[] _micBars = Array.Empty<Border>();
 
 	private readonly Dictionary<int, UtteranceSlot> _slots = new Dictionary<int, UtteranceSlot>();
 	private readonly Dictionary<int, string> _speakerNames = new Dictionary<int, string>();
@@ -101,6 +109,7 @@ public partial class OverlayWindow : Window
 	{
 		InitializeComponent();
 		_waveBars = new[] { Bar1, Bar2, Bar3, Bar4, Bar5, Bar6, Bar7 };
+		_micBars = new[] { MicBar1, MicBar2, MicBar3 };
 		HoverToolbar.SizeChanged += (_,_) => UpdateHeaderLayout();
 		_cfg = cfg;
 		Loc.Current = _cfg.UiLanguage;
@@ -172,6 +181,7 @@ public partial class OverlayWindow : Window
 	private void OverlayWindow_Loaded(object sender, RoutedEventArgs e)
 	{
 		Win32Helper.SetOverlayStyle(this, clickThrough: false);
+		Win32Helper.SetCaptureExcluded(this, _cfg.HideFromCapture);
 		Win32Helper.KeepTopMost(this);
 		ApplyGlassBackdrop();
 		nint handle = new WindowInteropHelper(this).Handle;
@@ -260,6 +270,7 @@ public partial class OverlayWindow : Window
 	{
 		Rect workArea = SystemParameters.WorkArea;
 		Width = Math.Clamp(_cfg.BarW, MinWidth, Math.Max(MinWidth, workArea.Width - 40.0));
+		_expandedWidth = Width;
 		_collapsedHeight = Math.Clamp(_cfg.BarH, MinHeight, 640.0);
 		Height = _isHistoryOpen ? (_collapsedHeight + DrawerExtraHeight) : _collapsedHeight;
 
@@ -335,6 +346,18 @@ public partial class OverlayWindow : Window
 			HeaderChrome.Background = TransparentBrush;
 			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
+		else if (theme == "Frost")
+		{
+			OuterRim.BorderThickness = new Thickness(1);
+			OuterRim.BorderBrush = FreezeBrush(Color.FromArgb(46, 15, 23, 42));
+			byte aTop = (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.75), 205, 246);
+			byte aBot = (byte)Math.Clamp(aTop + 6, 212, 252);
+			GlassRoot.Background = FreezeLinear(Color.FromArgb(aTop, 244, 247, 252), Color.FromArgb(aBot, 230, 235, 244));
+			SheenOverlay.Visibility = Visibility.Visible;
+			TopSpecularLine.Visibility = Visibility.Visible;
+			HeaderChrome.Background = TransparentBrush;
+			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
+		}
 		else if (theme == "CinemaGlass" || isCinema)
 		{
 			OuterRim.BorderThickness = new Thickness(1);
@@ -360,6 +383,14 @@ public partial class OverlayWindow : Window
 			ResizeGrip.Visibility = _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		}
 		ApplyGlassBackdrop();
+		Win32Helper.SetCaptureExcluded(this, _cfg.HideFromCapture);
+		bool isFrost = theme == "Frost" && !isClean;
+		var statusFg = isFrost ? FreezeBrush(Color.FromRgb(71, 85, 105)) : FreezeBrush(Color.FromRgb(138, 150, 173));
+		TxtStatus.Foreground = statusFg;
+		if (TxtStatusInline != null) TxtStatusInline.Foreground = statusFg;
+		MicMeterPanel.Visibility = _cfg.IncludeMic && !_cfg.AudioSourceId.Equals("mic:default", StringComparison.OrdinalIgnoreCase)
+			? Visibility.Visible
+			: Visibility.Collapsed;
 
 		bool compactTwo = isCinema || isClean;
 		bool showPrev = compactTwo ? true : _cfg.ShowPreviousLine;
@@ -370,10 +401,12 @@ public partial class OverlayWindow : Window
 			row.OriginalOnTop = _cfg.OriginalOnTop;
 			row.IsCinemaMode = isCinema;
 			row.IsCleanMode = isClean;
+			row.CleanNoBox = _cfg.CleanNoBox;
 			row.ThemePreset = theme;
 			row.ShowWhenInactive = showPrev;
 		}
 		ApplyCinemaVisibility();
+		UpdateHistoryAgeRanks();
 
 		string srcPill = LangOption.ShortFor(_cfg.SourceIso);
 		if (_cfg.AllowEnglishMixing && _cfg.SourceIso is not ("auto" or "en" or "")) srcPill += "+EN";
@@ -389,7 +422,10 @@ public partial class OverlayWindow : Window
 		byte alpha = (theme == "CinemaGlass" || _cfg.DisplayMode == "Cinema")
 			? (byte)Math.Clamp((int)(_cfg.OpacityPct * 1.35), 48, 165)
 			: (byte)Math.Clamp((int)(_cfg.OpacityPct * 2.05), 80, 215);
-		Win32Helper.SetGlassBlur(this, blurOn, alpha, 4, 6, 10);
+		if (theme == "Frost")
+			Win32Helper.SetGlassBlur(this, blurOn, alpha, 238, 242, 248);
+		else
+			Win32Helper.SetGlassBlur(this, blurOn, alpha, 4, 6, 10);
 	}
 
 	private void ApplyCinemaVisibility()
@@ -410,25 +446,46 @@ public partial class OverlayWindow : Window
 		}
 	}
 
+	private void UpdateHistoryAgeRanks()
+	{
+		int total = _history.Count;
+		for (int i = 0; i < total; i++)
+		{
+			_history[i].AgeRank = total - 1 - i;
+		}
+	}
+
 	private void SetCompactCollapsed(bool collapsed, bool animate)
 	{
 		if (_isCompactCollapsed == collapsed) return;
 		_isCompactCollapsed = collapsed;
 
 		const double pillHeight = 46.0;
+		const double pillWidth = 316.0;
 		double expandedHeight = Math.Max(130.0, _collapsedHeight) + ExtraChromeHeight;
+		double expandedW = Math.Max(460.0, _expandedWidth > 100 ? _expandedWidth : _cfg.BarW);
 		double targetH = collapsed ? pillHeight : expandedHeight;
+		double targetW = collapsed ? pillWidth : expandedW;
 		double currentH = ActualHeight > 10 ? ActualHeight : Height;
+		double currentW = ActualWidth > 10 ? ActualWidth : Width;
+		if (collapsed && currentW >= 440) _expandedWidth = currentW;
 
 		Rect wa = SystemParameters.WorkArea;
 		bool bottomAnchored = (Top + currentH * 0.5) > (wa.Top + wa.Height * 0.5);
 		double targetTop = bottomAnchored ? Math.Clamp(Top + (currentH - targetH), wa.Top, wa.Bottom - targetH) : Top;
+		double centerX = Left + currentW * 0.5;
+		double targetLeft = Math.Clamp(centerX - targetW * 0.5, wa.Left, wa.Right - targetW);
 
 		MinHeight = collapsed ? 42.0 : 130.0;
+		MinWidth = collapsed ? 260.0 : 460.0;
+		OuterRim.MaxWidth = collapsed ? pillWidth : double.PositiveInfinity;
+		OuterRim.HorizontalAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
 		OuterRim.CornerRadius = new CornerRadius(collapsed ? 22 : 18);
 		GlassRoot.CornerRadius = new CornerRadius(collapsed ? 21 : 17);
 		SheenOverlay.CornerRadius = new CornerRadius(collapsed ? 21 : 17);
-		HeaderChrome.Margin = collapsed ? new Thickness(10, 3, 8, 3) : new Thickness(8, 3, 8, 2);
+		HeaderChrome.Margin = collapsed ? new Thickness(10, 3, 10, 3) : new Thickness(8, 3, 8, 2);
+		BtnAudioPill.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+		ToolbarButtons.Visibility = collapsed || _isLocked ? Visibility.Collapsed : Visibility.Visible;
 		SubtitleArea.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
 		ResizeGrip.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
 		UpdateHeaderLayout();
@@ -436,15 +493,21 @@ public partial class OverlayWindow : Window
 		if (animate && IsLoaded)
 		{
 			BeginAnimation(Window.HeightProperty, new DoubleAnimation(targetH, Motion.Morph) { EasingFunction = Motion.EaseOut });
+			BeginAnimation(Window.WidthProperty, new DoubleAnimation(targetW, Motion.Morph) { EasingFunction = Motion.EaseOut });
+			if (Math.Abs(targetLeft - Left) > 0.5)
+				BeginAnimation(Window.LeftProperty, new DoubleAnimation(targetLeft, Motion.Morph) { EasingFunction = Motion.EaseOut });
 			if (bottomAnchored && Math.Abs(targetTop - Top) > 0.5)
 				BeginAnimation(Window.TopProperty, new DoubleAnimation(targetTop, Motion.Morph) { EasingFunction = Motion.EaseOut });
-			AnimateHeaderOpacity(collapsed ? 0.94 : (_mouseInside ? 1.0 : 0.78));
+			AnimateHeaderOpacity(collapsed ? 0.96 : (_mouseInside ? 1.0 : 0.80));
 		}
 		else
 		{
 			BeginAnimation(Window.HeightProperty, null);
+			BeginAnimation(Window.WidthProperty, null);
+			BeginAnimation(Window.LeftProperty, null);
 			BeginAnimation(Window.TopProperty, null);
 			Height = targetH;
+			if (IsLoaded) { Width = targetW; Left = targetLeft; }
 			if (bottomAnchored) Top = targetTop;
 		}
 	}
@@ -695,7 +758,7 @@ public partial class OverlayWindow : Window
 			Foreground = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
 			Background = new SolidColorBrush(Color.FromRgb(10, 12, 16))
 		};
-		foreach (var (id, key) in new[] { ("Carbon", "theme_carbon"), ("CinemaGlass", "theme_cinema"), ("HighContrast", "theme_contrast") })
+		foreach (var (id, key) in new[] { ("Carbon", "theme_carbon"), ("CinemaGlass", "theme_cinema"), ("HighContrast", "theme_contrast"), ("Frost", "theme_frost") })
 		{
 			bool active = _cfg.ThemePreset == id;
 			MenuItem t = new MenuItem
@@ -737,6 +800,19 @@ public partial class OverlayWindow : Window
 			if (!_isHistoryOpen) BtnToggleHistory_Click(this, new RoutedEventArgs());
 		}));
 		cm.Items.Add(presetMenu);
+		AddItem((_cfg.CleanNoBox ? "●  " : "    ") + Loc.Get("chk_clean_nobox"), () =>
+		{
+			_cfg.CleanNoBox = !_cfg.CleanNoBox;
+			_cfg.Save();
+			ApplyVisualSettings();
+		});
+		AddItem((_cfg.HideFromCapture ? "●  " : "    ") + Loc.Get("chk_hide_capture"), () =>
+		{
+			_cfg.HideFromCapture = !_cfg.HideFromCapture;
+			_cfg.Save();
+			Win32Helper.SetCaptureExcluded(this, _cfg.HideFromCapture);
+			ShowBriefToast(Loc.Get(_cfg.HideFromCapture ? "toast_capture_hidden" : "toast_capture_visible"));
+		});
 		AddItem((_cfg.EnableGlassBlur ? "●  " : "    ") + Loc.Get("lbl_glass_blur"), () =>
 		{
 			_cfg.EnableGlassBlur = !_cfg.EnableGlassBlur;
@@ -767,6 +843,11 @@ public partial class OverlayWindow : Window
 		};
 		_cfg.Save();
 		ApplyVisualSettings();
+		try
+		{
+			OuterRim.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.76, 1.0, Motion.Quick) { EasingFunction = Motion.EaseOut });
+		}
+		catch { }
 		if (_cfg.DisplayMode is "Cinema" or "Clean" && !_mouseInside && !_isHistoryOpen && !_isReplyOpen && !_isPaused && !_hasError && !TunePopup.IsOpen)
 			AnimateHeaderOpacity(0.0);
 		else
@@ -1143,6 +1224,32 @@ public partial class OverlayWindow : Window
 			}
 		}
 
+		// Dual-channel independent microphone live level meter
+		if (_micAudio != null && MicMeterPanel.Visibility == Visibility.Visible)
+		{
+			float micTarget = _isPaused ? 0f : _micAudio.CurrentLevel;
+			_micSpring.Omega = micTarget > _micSpring.Value ? 32.0 : 14.0;
+			_micSpring.Target = micTarget;
+			float mLevel = (float)_micSpring.Step(dt);
+			float[] micWeights = { 0.65f, 1.0f, 0.65f };
+			for (int i = 0; i < _micBars.Length; i++)
+			{
+				float mh = Math.Clamp(3f + mLevel * 10.5f * micWeights[i], 3f, 13.5f);
+				if (MathF.Abs(mh - _lastMicBars[i]) >= 0.04f)
+				{
+					_lastMicBars[i] = mh;
+					_micBars[i].Height = mh;
+				}
+			}
+		}
+
+		// Gently restore top specular crest to calm platinum after 4s of silence
+		if (_crestTinted && nowTick - _lastCrestTick > 4000)
+		{
+			_crestTinted = false;
+			TopSpecularLine.Background = (Brush)FindResource("TopSpecularHighlightBrush");
+		}
+
 		if (_cfg.DisplayMode == "Compact" && IsLoaded)
 		{
 			long now = Environment.TickCount64;
@@ -1253,6 +1360,7 @@ public partial class OverlayWindow : Window
 		}
 
 		EnsureHistoryRow(slot, isActive: slot.UttId == _activeUttId);
+		TintTopCrestForSpeaker(slot.SpeakerId);
 
 		if (_history.Count > 0 && FeedScroll.Visibility != Visibility.Visible)
 		{
@@ -1330,6 +1438,7 @@ public partial class OverlayWindow : Window
 			slot.HistoryRef.OriginalOnTop = _cfg.OriginalOnTop;
 			slot.HistoryRef.IsCinemaMode = _cfg.DisplayMode == "Cinema";
 			slot.HistoryRef.IsCleanMode = _cfg.DisplayMode == "Clean";
+			slot.HistoryRef.CleanNoBox = _cfg.CleanNoBox;
 			slot.HistoryRef.ThemePreset = _cfg.ThemePreset;
 			if (_cfg.DisplayMode is not ("Cinema" or "Clean")) slot.HistoryRef.ShowWhenInactive = _cfg.ShowPreviousLine;
 			if (!string.IsNullOrWhiteSpace(slot.OriginalText)) slot.HistoryRef.OriginalText = slot.OriginalText;
@@ -1351,6 +1460,7 @@ public partial class OverlayWindow : Window
 			OriginalOnTop = _cfg.OriginalOnTop,
 			IsCinemaMode = _cfg.DisplayMode == "Cinema",
 			IsCleanMode = _cfg.DisplayMode == "Clean",
+			CleanNoBox = _cfg.CleanNoBox,
 			ThemePreset = _cfg.ThemePreset,
 			ShowWhenInactive = _cfg.ShowPreviousLine,
 			FontSize = _cfg.FontSize
@@ -1365,6 +1475,7 @@ public partial class OverlayWindow : Window
 			_history.RemoveAt(0);
 		}
 		if (_cfg.DisplayMode is "Cinema" or "Clean") ApplyCinemaVisibility();
+		UpdateHistoryAgeRanks();
 
 		TxtHistoryCount.Text = $"· {_history.Count} {Loc.Get("history_unit")}";
 	}
@@ -1409,33 +1520,76 @@ public partial class OverlayWindow : Window
 		_renamingSpeakerId = -1;
 	}
 
+	private void TintTopCrestForSpeaker(int speakerId)
+	{
+		if (_cfg.DisplayMode == "Clean" || _cfg.ThemePreset == "HighContrast") return;
+		Color c = speakerId == HistoryRow.YouSpeakerId
+			? Color.FromRgb(163, 230, 53)
+			: HistoryRow.GetSpeakerColor(speakerId);
+		var grad = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+		grad.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0));
+		grad.GradientStops.Add(new GradientStop(Color.FromArgb(165, c.R, c.G, c.B), 0.32));
+		grad.GradientStops.Add(new GradientStop(Color.FromArgb(225, c.R, c.G, c.B), 0.50));
+		grad.GradientStops.Add(new GradientStop(Color.FromArgb(165, c.R, c.G, c.B), 0.68));
+		grad.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1));
+		grad.Freeze();
+		TopSpecularLine.Background = grad;
+		_lastCrestTick = Environment.TickCount64;
+		_crestTinted = true;
+	}
+
 	private async void ShowBriefToast(string label)
 	{
 		try
 		{
-			string prev = TxtStatus.Text;
-			SyncStatusDisplay($"{_baseStatusText} · {label}");
-			await System.Threading.Tasks.Task.Delay(1200);
-			if (TxtStatus.Text.EndsWith(label)) SyncStatusDisplay(prev);
+			int seq = ++_toastSeq;
+			TxtFloatingToast.Text = label;
+			FloatingToast.Visibility = Visibility.Visible;
+			FloatingToast.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1.0, Motion.Quick) { EasingFunction = Motion.EaseOut });
+			ToastSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-6.0, 0.0, Motion.Quick) { EasingFunction = Motion.EaseOut });
+			await System.Threading.Tasks.Task.Delay(1350);
+			if (seq != _toastSeq) return;
+			var fadeOut = new DoubleAnimation(0.0, Motion.Quick) { EasingFunction = Motion.EaseIn };
+			fadeOut.Completed += (_, _) => { if (seq == _toastSeq) FloatingToast.Visibility = Visibility.Collapsed; };
+			FloatingToast.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+			ToastSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-4.0, Motion.Quick) { EasingFunction = Motion.EaseIn });
 		}
 		catch
 		{
 		}
 	}
 
-	private async void CopyTextWithToast(string text)
+	private void CopyTextWithToast(string text)
 	{
 		if (string.IsNullOrWhiteSpace(text)) return;
 		try
 		{
 			Clipboard.SetText(text);
-			string prev = TxtStatus.Text;
-			SyncStatusDisplay($"{_baseStatusText} · {Loc.Get("row_copied")}");
-			await System.Threading.Tasks.Task.Delay(1100);
-			if (TxtStatus.Text.EndsWith(Loc.Get("row_copied"))) SyncStatusDisplay(prev);
+			ShowBriefToast(Loc.Get("row_copied"));
 		}
 		catch
 		{
+		}
+	}
+
+	private void RowCopy_Click(object sender, RoutedEventArgs e)
+	{
+		e.Handled = true;
+		if (sender is FrameworkElement fe && fe.DataContext is HistoryRow row)
+		{
+			string txt = !string.IsNullOrWhiteSpace(row.TranslatedText) ? row.TranslatedText : row.OriginalText;
+			CopyTextWithToast(txt);
+		}
+	}
+
+	private void RowSpeak_Click(object sender, RoutedEventArgs e)
+	{
+		e.Handled = true;
+		if (sender is FrameworkElement fe && fe.DataContext is HistoryRow row)
+		{
+			string txt = !string.IsNullOrWhiteSpace(row.TranslatedText) ? row.TranslatedText : row.OriginalText;
+			if (!string.IsNullOrWhiteSpace(txt))
+				_ = SpeakReplyTextAsync(txt, _cfg.TargetIso);
 		}
 	}
 
@@ -1809,8 +1963,12 @@ public partial class OverlayWindow : Window
 	{
 		_cfg.BarX = Left;
 		_cfg.BarY = Top;
-		_cfg.BarW = Width;
-		if (!_isCompactCollapsed) _cfg.BarH = _collapsedHeight;
+		if (!_isCompactCollapsed)
+		{
+			_cfg.BarW = Width;
+			_expandedWidth = Width;
+			_cfg.BarH = _collapsedHeight;
+		}
 		_cfg.Save();
 	}
 
@@ -1850,14 +2008,31 @@ public partial class OverlayWindow : Window
 
 	private void BtnLock_Click(object sender, RoutedEventArgs e) => ToggleClickThrough();
 
-	private void ToggleClickThrough()
+	private async void ToggleClickThrough()
 	{
 		_isLocked = !_isLocked;
 		BtnLock.IsChecked = _isLocked;
-		ToolbarButtons.Visibility = _isLocked ? Visibility.Collapsed : Visibility.Visible;
-		LockedBadge.Visibility = _isLocked ? Visibility.Visible : Visibility.Collapsed;
+		ToolbarButtons.Visibility = _isLocked || _isCompactCollapsed ? Visibility.Collapsed : Visibility.Visible;
 		Win32Helper.SetOverlayStyle(this, _isLocked);
-		AnimateHeaderOpacity(_isLocked ? 0.38 : 1.0);
+		AnimateHeaderOpacity(_isLocked ? 0.34 : 1.0);
+		ShowBriefToast(Loc.Get(_isLocked ? "toast_locked" : "toast_unlocked"));
+
+		int seq = ++_lockBadgeSeq;
+		if (_isLocked)
+		{
+			LockedBadge.Visibility = Visibility.Visible;
+			LockedBadge.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.0, 1.0, Motion.Quick) { EasingFunction = Motion.EaseOut });
+			await System.Threading.Tasks.Task.Delay(2100);
+			if (seq != _lockBadgeSeq || !_isLocked) return;
+			var fade = new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(260)) { EasingFunction = Motion.EaseIn };
+			fade.Completed += (_, _) => { if (seq == _lockBadgeSeq && _isLocked) LockedBadge.Visibility = Visibility.Collapsed; };
+			LockedBadge.BeginAnimation(UIElement.OpacityProperty, fade);
+		}
+		else
+		{
+			LockedBadge.BeginAnimation(UIElement.OpacityProperty, null);
+			LockedBadge.Visibility = Visibility.Collapsed;
+		}
 	}
 
 	private void BtnPause_Click(object sender, RoutedEventArgs e) => TogglePause();
@@ -1877,12 +2052,13 @@ public partial class OverlayWindow : Window
 	{
 		if (IsVisible)
 		{
-			Hide();
+			Motion.AnimateWindowExit(OuterRim, OverlayScale, () => Hide());
 		}
 		else
 		{
 			Show();
 			Win32Helper.KeepTopMost(this);
+			Motion.AnimateWindowEnter(OuterRim, OverlayScale, OverlayRise);
 		}
 	}
 
@@ -1979,6 +2155,48 @@ public partial class OverlayWindow : Window
 		}
 	}
 
+	private string BuildTranscriptSrt()
+	{
+		if (_history.Count == 0) return "";
+		StringBuilder sb = new StringBuilder();
+		DateTime t0 = _history[0].CreatedUtc;
+		static string Fmt(TimeSpan ts)
+		{
+			if (ts < TimeSpan.Zero) ts = TimeSpan.Zero;
+			return $"{(int)ts.TotalHours:00}:{ts.Minutes:00}:{ts.Seconds:00},{ts.Milliseconds:000}";
+		}
+		for (int i = 0; i < _history.Count; i++)
+		{
+			var item = _history[i];
+			TimeSpan start = item.CreatedUtc - t0;
+			TimeSpan end = (i + 1 < _history.Count)
+				? TimeSpan.FromSeconds(Math.Clamp((_history[i + 1].CreatedUtc - t0 - start).TotalSeconds, 1.2, 6.0)) + start
+				: start + TimeSpan.FromSeconds(3.2);
+			sb.AppendLine((i + 1).ToString());
+			sb.AppendLine($"{Fmt(start)} --> {Fmt(end)}");
+			if (!string.IsNullOrWhiteSpace(item.MetaTag)) sb.Append($"[{item.MetaTag}] ");
+			sb.AppendLine(!string.IsNullOrWhiteSpace(item.TranslatedText) ? item.TranslatedText : item.OriginalText);
+			if (_cfg.ShowOriginal && !string.IsNullOrWhiteSpace(item.OriginalText) && item.OriginalText != item.TranslatedText)
+				sb.AppendLine(item.OriginalText);
+			sb.AppendLine();
+		}
+		return sb.ToString();
+	}
+
+	private string BuildTranscriptMarkdown()
+	{
+		StringBuilder sb = new StringBuilder();
+		sb.AppendLine($"# SweetVoice Transcript ({DateTime.Now:yyyy-MM-dd HH:mm})");
+		sb.AppendLine();
+		foreach (HistoryRow item in _history)
+		{
+			sb.AppendLine($"- **`{item.TimeStr}` · {item.MetaTag}:** {item.TranslatedText}");
+			if (!string.IsNullOrWhiteSpace(item.OriginalText) && item.OriginalText != item.TranslatedText)
+				sb.AppendLine($"  > {item.OriginalText}");
+		}
+		return sb.ToString();
+	}
+
 	private void BtnSaveHistory_Click(object sender, RoutedEventArgs e)
 	{
 		if (_history.Count == 0) return;
@@ -1991,7 +2209,15 @@ public partial class OverlayWindow : Window
 			};
 			if (sfd.ShowDialog() == true)
 			{
-				File.WriteAllText(sfd.FileName, BuildTranscriptText(), Encoding.UTF8);
+				string ext = Path.GetExtension(sfd.FileName).ToLowerInvariant();
+				string content = ext switch
+				{
+					".srt" => BuildTranscriptSrt(),
+					".md" => BuildTranscriptMarkdown(),
+					_ => BuildTranscriptText()
+				};
+				File.WriteAllText(sfd.FileName, content, Encoding.UTF8);
+				ShowBriefToast(Loc.Get("toast_exported"));
 			}
 		}
 		catch

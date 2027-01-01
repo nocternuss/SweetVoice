@@ -20,8 +20,10 @@ public sealed class AppSettings
 	public string CustomNames { get; set; } = "";
 
 	// Appearance / UX preferences
-	public string ThemePreset { get; set; } = "Carbon"; // Carbon | CinemaGlass | HighContrast
+	public string ThemePreset { get; set; } = "Carbon"; // Carbon | CinemaGlass | HighContrast | Frost
 	public string DisplayMode { get; set; } = "Feed";   // Feed | Cinema | Compact | Clean
+	public bool CleanNoBox { get; set; } = false;
+	public bool HideFromCapture { get; set; } = false;
 	public string TtsOutputDeviceId { get; set; } = "default";
 	public bool AutoSpeakReplies { get; set; } = false;
 	public bool OriginalOnTop { get; set; } = true;
@@ -152,7 +154,7 @@ public sealed class AppSettings
 					if (string.IsNullOrWhiteSpace(cfg.EngineName)) cfg.EngineName = "Auto";
 					if (string.IsNullOrWhiteSpace(cfg.AudioSourceId)) cfg.AudioSourceId = "default";
 					cfg.CustomNames ??= "";
-					if (cfg.ThemePreset is not ("Carbon" or "CinemaGlass" or "HighContrast")) cfg.ThemePreset = "Carbon";
+					if (cfg.ThemePreset is not ("Carbon" or "CinemaGlass" or "HighContrast" or "Frost")) cfg.ThemePreset = "Carbon";
 					if (cfg.DisplayMode == "Island") cfg.DisplayMode = "Compact";
 					else if (cfg.DisplayMode == "Netflix") cfg.DisplayMode = "Clean";
 					if (cfg.DisplayMode is not ("Feed" or "Cinema" or "Compact" or "Clean")) cfg.DisplayMode = "Feed";

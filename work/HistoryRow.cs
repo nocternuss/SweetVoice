@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 
 namespace CanliCeviri;
 
@@ -45,15 +46,30 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	private static readonly SolidColorBrush CinemaRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(0, 255, 255, 255)));
 	private static readonly SolidColorBrush ContrastRowBg = Freeze(new SolidColorBrush(Color.FromArgb(248, 0, 0, 0)));
 	private static readonly SolidColorBrush ContrastRowBorder = Freeze(new SolidColorBrush(Color.FromArgb(210, 255, 255, 255)));
+	private static readonly SolidColorBrush TransparentRowBrush = Freeze(new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)));
+
+	// Frost (Light Frosted Glass) theme brushes
+	private static readonly Brush FrostActiveRowBg = FreezeGrad(Color.FromArgb(22, 15, 23, 42), Color.FromArgb(10, 15, 23, 42));
+	private static readonly SolidColorBrush FrostActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(30, 15, 23, 42)));
+	private static readonly SolidColorBrush FrostSettledBorder = Freeze(new SolidColorBrush(Color.FromArgb(14, 15, 23, 42)));
+	private static readonly Brush FrostCleanRowBg = FreezeGrad(Color.FromArgb(236, 245, 247, 251), Color.FromArgb(244, 232, 237, 245));
+	private static readonly Brush FrostCleanRowBorder = FreezeGrad(Color.FromArgb(46, 15, 23, 42), Color.FromArgb(20, 15, 23, 42));
+	private static readonly SolidColorBrush FrostActiveText = Freeze(new SolidColorBrush(Color.FromRgb(11, 16, 26)));
+	private static readonly SolidColorBrush FrostSettledText = Freeze(new SolidColorBrush(Color.FromRgb(30, 41, 59)));
+	private static readonly SolidColorBrush FrostOrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(82, 95, 118)));
+	private static readonly SolidColorBrush FrostTimeBrush = Freeze(new SolidColorBrush(Color.FromRgb(100, 116, 139)));
+	private static readonly SolidColorBrush DarkTimeBrush = Freeze(new SolidColorBrush(Color.FromRgb(114, 126, 148)));
 
 	private static readonly SolidColorBrush ActiveFinalText = Freeze(new SolidColorBrush(Color.FromRgb(248, 250, 252)));
 	private static readonly SolidColorBrush ActiveLiveText = Freeze(new SolidColorBrush(Color.FromRgb(234, 240, 248)));
 	private static readonly SolidColorBrush SettledText = Freeze(new SolidColorBrush(Color.FromRgb(220, 226, 236)));
 	private static readonly SolidColorBrush OrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(148, 159, 178)));
 	private static readonly SolidColorBrush ContrastOrigBrush = Freeze(new SolidColorBrush(Color.FromRgb(253, 224, 71)));
+	private static readonly Effect CinematicShadow = FreezeEffect(new DropShadowEffect { Color = Colors.Black, BlurRadius = 7, ShadowDepth = 1.5, Direction = 270, Opacity = 0.96 });
 
 	private static SolidColorBrush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
 	private static LinearGradientBrush FreezeGrad(Color top, Color bot) { var b = new LinearGradientBrush(top, bot, 90); b.Freeze(); return b; }
+	private static Effect FreezeEffect(Effect e) { e.Freeze(); return e; }
 
 	private static SolidColorBrush[] BuildBrushes(byte alpha)
 	{
@@ -77,11 +93,14 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	private bool _originalOnTop = true;
 	private bool _isCinemaMode;
 	private bool _isCleanMode;
+	private bool _cleanNoBox;
+	private int _ageRank;
 	private string _themePreset = "Carbon";
 	private double _fontSize = 16.0;
 
 	public int UttId { get; init; }
 	public string TimeStr { get; init; } = "";
+	public DateTime CreatedUtc { get; init; } = DateTime.UtcNow;
 
 	public int SpeakerId
 	{
@@ -207,6 +226,39 @@ public sealed class HistoryRow : INotifyPropertyChanged
 				Notify(nameof(RowPad));
 				Notify(nameof(RowMargin));
 				Notify(nameof(RowBorderThick));
+				Notify(nameof(RowOpacity));
+				Notify(nameof(RowTextEffect));
+			}
+		}
+	}
+
+	public bool CleanNoBox
+	{
+		get => _cleanNoBox;
+		set
+		{
+			if (_cleanNoBox != value)
+			{
+				_cleanNoBox = value;
+				Notify(nameof(RowBgBrush));
+				Notify(nameof(RowBorderBrush));
+				Notify(nameof(RowBorderThick));
+				Notify(nameof(RowTextEffect));
+				Notify(nameof(TopBrush));
+				Notify(nameof(BottomBrush));
+			}
+		}
+	}
+
+	public int AgeRank
+	{
+		get => _ageRank;
+		set
+		{
+			if (_ageRank != value)
+			{
+				_ageRank = value;
+				Notify(nameof(RowOpacity));
 			}
 		}
 	}
@@ -215,9 +267,11 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	public HorizontalAlignment RowAlign => _isCleanMode ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
 	public TextAlignment TextAlign => _isCleanMode ? TextAlignment.Center : TextAlignment.Left;
 	public CornerRadius RowCorner => _isCleanMode ? new CornerRadius(12) : new CornerRadius(9);
-	public Thickness RowPad => _isCleanMode ? new Thickness(18, 8, 18, 9) : new Thickness(10, 7, 12, 8);
+	public Thickness RowPad => _isCleanMode ? (_cleanNoBox ? new Thickness(12, 4, 12, 5) : new Thickness(18, 8, 18, 9)) : new Thickness(10, 7, 12, 8);
 	public Thickness RowMargin => _isCleanMode ? new Thickness(0, 0, 0, 7) : new Thickness(0, 0, 4, 4);
-	public Thickness RowBorderThick => _isCleanMode ? new Thickness(1) : (_themePreset == "HighContrast" ? new Thickness(1) : new Thickness(0, 0, 0, 1));
+	public Thickness RowBorderThick => _isCleanMode ? (_cleanNoBox ? new Thickness(0) : new Thickness(1)) : (_themePreset == "HighContrast" ? new Thickness(1) : new Thickness(0, 0, 0, 1));
+	public Effect? RowTextEffect => (_isCleanMode && _cleanNoBox) ? CinematicShadow : null;
+	public SolidColorBrush TimeBrush => (_themePreset == "Frost" && !(_isCleanMode && _cleanNoBox)) ? FrostTimeBrush : DarkTimeBrush;
 
 	public string ThemePreset
 	{
@@ -231,6 +285,7 @@ public sealed class HistoryRow : INotifyPropertyChanged
 				Notify(nameof(RowBorderBrush));
 				Notify(nameof(TopBrush));
 				Notify(nameof(BottomBrush));
+				Notify(nameof(TimeBrush));
 			}
 		}
 	}
@@ -271,8 +326,13 @@ public sealed class HistoryRow : INotifyPropertyChanged
 	public string BottomText => _originalOnTop ? _translatedText : _originalText;
 	public double TopFontSize => _originalOnTop ? OrigFontSize : _fontSize;
 	public double BottomFontSize => _originalOnTop ? _fontSize : OrigFontSize;
-	public SolidColorBrush TopBrush => _originalOnTop ? (_themePreset == "HighContrast" ? ContrastOrigBrush : OrigBrush) : TranslatedBrush;
-	public SolidColorBrush BottomBrush => _originalOnTop ? TranslatedBrush : (_themePreset == "HighContrast" ? ContrastOrigBrush : OrigBrush);
+	private SolidColorBrush EffectiveOrigBrush =>
+		(_isCleanMode && _cleanNoBox) ? ActiveLiveText :
+		_themePreset == "HighContrast" ? ContrastOrigBrush :
+		_themePreset == "Frost" ? FrostOrigBrush : OrigBrush;
+
+	public SolidColorBrush TopBrush => _originalOnTop ? EffectiveOrigBrush : TranslatedBrush;
+	public SolidColorBrush BottomBrush => _originalOnTop ? TranslatedBrush : EffectiveOrigBrush;
 	public FontWeight TopWeight => _originalOnTop ? FontWeights.Normal : FontWeights.SemiBold;
 	public FontWeight BottomWeight => _originalOnTop ? FontWeights.SemiBold : FontWeights.Normal;
 	public Visibility TopVis => _originalOnTop ? OrigVis : TrVis;
@@ -290,19 +350,44 @@ public sealed class HistoryRow : INotifyPropertyChanged
 		? YouPillBorderBrush
 		: (_speakerId >= 0 ? PillBorderBrushes[_speakerId % PillBorderBrushes.Length] : DefaultPillBorderBrush);
 
-	public Brush RowBgBrush => _themePreset == "HighContrast"
-		? ContrastRowBg
-		: (_isCleanMode ? CleanRowBg : (_isCinemaMode ? CinemaRowBg : (_isActive ? ActiveRowBg : SettledRowBg)));
+	public Brush RowBgBrush
+	{
+		get
+		{
+			if (_isCleanMode && _cleanNoBox) return TransparentRowBrush;
+			if (_themePreset == "HighContrast") return ContrastRowBg;
+			if (_themePreset == "Frost")
+				return _isCleanMode ? FrostCleanRowBg : (_isActive ? FrostActiveRowBg : SettledRowBg);
+			return _isCleanMode ? CleanRowBg : (_isCinemaMode ? CinemaRowBg : (_isActive ? ActiveRowBg : SettledRowBg));
+		}
+	}
 
-	public Brush RowBorderBrush => _themePreset == "HighContrast"
-		? ContrastRowBorder
-		: (_isCleanMode ? CleanRowBorder : (_isCinemaMode ? CinemaRowBorder : (_isActive ? ActiveRowBorder : SettledRowBorder)));
+	public Brush RowBorderBrush
+	{
+		get
+		{
+			if (_isCleanMode && _cleanNoBox) return TransparentRowBrush;
+			if (_themePreset == "HighContrast") return ContrastRowBorder;
+			if (_themePreset == "Frost")
+				return _isCleanMode ? FrostCleanRowBorder : (_isCinemaMode ? CinemaRowBorder : (_isActive ? FrostActiveBorder : FrostSettledBorder));
+			return _isCleanMode ? CleanRowBorder : (_isCinemaMode ? CinemaRowBorder : (_isActive ? ActiveRowBorder : SettledRowBorder));
+		}
+	}
 
-	public double RowOpacity => _isCleanMode ? 1.0 : (_isActive ? 1.0 : 0.88);
+	// Progressive focus fade: latest line 100%, previous 86%, older 70%, oldest 54% (full opacity in Clean/Cinema)
+	public double RowOpacity => (_isCleanMode || _isCinemaMode || _isActive)
+		? 1.0
+		: (_ageRank <= 1 ? 0.86 : _ageRank == 2 ? 0.70 : 0.56);
 
-	public SolidColorBrush TranslatedBrush => _isActive
-		? (_isFinal ? ActiveFinalText : ActiveLiveText)
-		: SettledText;
+	public SolidColorBrush TranslatedBrush
+	{
+		get
+		{
+			if (_themePreset == "Frost" && !(_isCleanMode && _cleanNoBox))
+				return _isActive ? FrostActiveText : FrostSettledText;
+			return _isActive ? (_isFinal ? ActiveFinalText : ActiveLiveText) : SettledText;
+		}
+	}
 
 	public string MetaTag
 	{

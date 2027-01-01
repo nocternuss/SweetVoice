@@ -421,6 +421,7 @@ internal static class LocalWhisperService
 				.WithLanguage(whisperLang)
 				.WithThreads(threads)
 				.WithNoContext()
+				.WithProbabilities()
 				.WithNoSpeechThreshold(isPartial ? 0.62f : 0.54f)
 				.WithTemperature(0.0f);
 			if (isPartial) builder.WithSingleSegment();
@@ -438,7 +439,10 @@ internal static class LocalWhisperService
 			{
 				await foreach (SegmentData seg in processor.ProcessAsync(samples, ct).ConfigureAwait(false))
 				{
-					if (seg.NoSpeechProbability >= 0.72f) continue;
+					// Reject silence / instrumental intro / music beat hallucinations before emitting text
+					if (seg.NoSpeechProbability >= 0.66f) continue;
+					if (seg.NoSpeechProbability >= 0.45f && seg.Probability > 0f && seg.Probability < 0.48f) continue;
+					if (seg.Probability > 0f && seg.Probability < 0.28f && seg.MaxProbability < 0.55f) continue;
 					if (string.IsNullOrEmpty(detected) && !string.IsNullOrWhiteSpace(seg.Language))
 					{
 						detected = seg.Language.Trim().ToLowerInvariant();
@@ -537,25 +541,13 @@ internal static class LocalWhisperService
 
 	private static string BuildPrompt(string lockedIso, string? customNames, bool allowEnglishMixing)
 	{
-		StringBuilder sb = new();
-		if (lockedIso == "fr") sb.Append(allowEnglishMixing ? "Français naturel et quelques mots d'anglais." : "Français naturel parlé.");
-		else if (lockedIso == "en") sb.Append("Natural spoken English.");
-		else if (lockedIso == "tr") sb.Append(allowEnglishMixing
-			? "Günlük Türkçe konuşma, argo ve ara sıra İngilizce oyun terimleri."
-			: "Doğal, günlük konuşma Türkçesi.");
-		else if (lockedIso.Length == 2 && allowEnglishMixing) sb.Append("Natural speech with occasional English terms.");
-		if (!string.IsNullOrWhiteSpace(customNames))
-		{
-			var names = customNames.Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-			if (names.Length > 0)
-			{
-				if (sb.Length > 0) sb.Append(' ');
-				sb.Append("Names: ");
-				sb.Append(string.Join(", ", names));
-				sb.Append('.');
-			}
-		}
-		return sb.ToString();
+		// Only send a Whisper prompt when custom names/terms are provided!
+		// Generic language boilerplate prompts ("Natural spoken English.") cause Whisper to echo
+		// or hallucinate lyrics/phrases during instrumental song intros and quiet gaps.
+		if (string.IsNullOrWhiteSpace(customNames)) return "";
+		var names = customNames.Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+		if (names.Length == 0) return "";
+		return "Names: " + string.Join(", ", names) + ".";
 	}
 
 	private static string CleanSegmentText(string? raw)

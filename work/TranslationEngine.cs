@@ -95,6 +95,9 @@ public sealed partial class TranslationEngine : IDisposable
 		"thank you for watching", "thanks for watching", "thank you for watching this video", "thanks for watching this video",
 		"please subscribe", "subscribe", "subscribe to my channel", "like and subscribe",
 		"subtitles by", "captioned by", "amara.org", "music", "applause", "laughter", "silence", "you",
+		"music playing", "soft music", "upbeat music", "instrumental", "singing",
+		"natural spoken english", "français naturel parlé", "doğal, günlük konuşma türkçesi",
+		"la la", "la la la", "na na", "na na na", "ooh", "aah", "hmm", "uh", "um", "mm",
 		"izlediğiniz için teşekkürler", "izlediğiniz için teşekkür ederim", "izlediğiniz için çok teşekkürler",
 		"izlediğiniz için çok teşekkür ederim", "videomu izlediğiniz için teşekkür ederim",
 		"videoyu izlediğiniz için teşekkürler", "abone olmayı unutmayın", "kanalıma abone olmayı unutmayın",
@@ -1656,6 +1659,27 @@ public sealed partial class TranslationEngine : IDisposable
 		{
 			return true;
 		}
+		// Reject rhythmic instrumental/beat repetition loops ("you you you", "oh oh oh", "I'm gonna I'm gonna I'm gonna")
+		string[] words = lower.Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
+		if (words.Length >= 3)
+		{
+			int sameRun = 1;
+			for (int i = 1; i < words.Length; i++)
+			{
+				if (words[i] == words[i - 1])
+				{
+					sameRun++;
+					if (sameRun >= 3) return true;
+				}
+				else sameRun = 1;
+			}
+			// Check 2-word / 3-word loop repeated 3+ times (e.g. "i don't i don't i don't")
+			if (words.Length >= 6)
+			{
+				int unique = words.Distinct(StringComparer.Ordinal).Count();
+				if (unique <= 2) return true;
+			}
+		}
 		return false;
 	}
 
@@ -1836,6 +1860,8 @@ public sealed partial class TranslationEngine : IDisposable
 				if (job == null || _paused || ct.IsCancellationRequested) continue;
 				try
 				{
+					SpeechAcousticAnalyzer.SuppressClicks(job.Value.Wav);
+					if (!SpeechAcousticAnalyzer.AnalyzeSpeech(job.Value.Wav, out _)) continue;
 					var (transcript, whisperLang) = await LocalWhisperService.TranscribeWavAsync(
 						job.Value.Wav, _cfg.SourceIso, null, ct, isPartial: true, customNames: _cfg.CustomNames, allowEnglishMixing: _cfg.AllowEnglishMixing, eco:_cfg.EcoMode).ConfigureAwait(false);
 					if (string.IsNullOrWhiteSpace(transcript) || IsHallucination(transcript) || _paused || ct.IsCancellationRequested)

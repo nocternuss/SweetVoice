@@ -122,6 +122,7 @@ public partial class SettingsWindow : Window
 		{
 			case "CinemaGlass": RbThemeCinema.IsChecked = true; break;
 			case "HighContrast": RbThemeContrast.IsChecked = true; break;
+			case "Frost": RbThemeFrost.IsChecked = true; break;
 			default: RbThemeCarbon.IsChecked = true; break;
 		}
 		switch (ResultSettings.DisplayMode)
@@ -131,6 +132,8 @@ public partial class SettingsWindow : Window
 			case "Clean": RbModeClean.IsChecked = true; break;
 			default: RbModeFeed.IsChecked = true; break;
 		}
+		ChkCleanNoBox.IsChecked = ResultSettings.CleanNoBox;
+		ChkHideCapture.IsChecked = ResultSettings.HideFromCapture;
 		ChkDualMic.IsChecked = ResultSettings.IncludeMic;
 		ChkAutoSpeak.IsChecked = ResultSettings.AutoSpeakReplies;
 		ChkAllowEnMix.IsChecked = ResultSettings.AllowEnglishMixing;
@@ -266,10 +269,21 @@ public partial class SettingsWindow : Window
 		AutoSpeakRow.ToolTip = Loc.Get("tts_tip");
 		CmbTtsOutput.ToolTip = Loc.Get("tts_tip");
 		LblDisplayMode.Text = Loc.Get("lbl_display_mode");
-		RbModeFeed.Content = Loc.Get("mode_feed_short");
-		RbModeCinema.Content = Loc.Get("mode_cinema_short");
-		RbModeCompact.Content = Loc.Get("mode_compact_short");
-		RbModeClean.Content = Loc.Get("mode_clean_short");
+		TxtModeFeedTitle.Text = Loc.Get("mode_feed_short");
+		TxtModeFeedDesc.Text = Loc.Get("layout_feed_desc");
+		TxtModeCinemaTitle.Text = Loc.Get("mode_cinema_short");
+		TxtModeCinemaDesc.Text = Loc.Get("layout_cinema_desc");
+		TxtModeCompactTitle.Text = Loc.Get("mode_compact_short");
+		TxtModeCompactDesc.Text = Loc.Get("layout_compact_desc");
+		TxtModeCleanTitle.Text = Loc.Get("mode_clean_short");
+		TxtModeCleanDesc.Text = Loc.Get("layout_clean_desc");
+		LblChkCleanNoBox.Text = Loc.Get("chk_clean_nobox");
+		LblChkHideCapture.Text = Loc.Get("chk_hide_capture");
+		BtnShortcuts.Content = Loc.Get("btn_shortcuts");
+		TxtShortcutsTitle.Text = Loc.Get("shortcuts_title");
+		TxtStatAccelLbl.Text = Loc.Get("stat_accel");
+		TxtStatModelLbl.Text = Loc.Get("stat_model");
+		TxtStatPipeLbl.Text = Loc.Get("stat_pipeline");
 		BtnExportAnki.Content = Loc.Get("btn_export_anki");
 		TxtVocabEmpty.Text = Loc.Get("vocab_empty");
 		BtnProbe.Content=Loc.Get("probe_button");
@@ -300,6 +314,7 @@ public partial class SettingsWindow : Window
 		RbThemeCarbon.Content = Loc.Get("theme_carbon");
 		RbThemeCinema.Content = Loc.Get("theme_cinema");
 		RbThemeContrast.Content = Loc.Get("theme_contrast");
+		RbThemeFrost.Content = Loc.Get("theme_frost");
 		LblChkTrOnTop.Text = Loc.Get("lbl_line_order");
 		if (_pendingUpdate != null)
 		{
@@ -392,6 +407,58 @@ public partial class SettingsWindow : Window
 			: Color.FromRgb(52, 211, 153));
 		EngineStatusDot.Fill = dotBrush;
 		FooterEngineDot.Fill = dotBrush;
+		RefreshStatusCards(preview, resolved);
+	}
+
+	private void RefreshStatusCards(AppSettings preview, string resolved)
+	{
+		if (TxtStatAccelVal == null) return;
+		bool gpuOn = preview.EnableGpuAcceleration && LocalWhisperService.HasVulkanDriver;
+		TxtStatAccelVal.Text = gpuOn ? Loc.Get("stat_gpu_ready") : Loc.Get("stat_cpu_only");
+		TxtStatAccelSub.Text = gpuOn ? Loc.Get("stat_gpu_sub") : Loc.Get("stat_cpu_sub");
+		StatAccelDot.Fill = new SolidColorBrush(gpuOn ? Color.FromRgb(48, 200, 112) : Color.FromRgb(148, 163, 184));
+
+		string tier = preview.LocalModelTier;
+		TxtStatModelVal.Text = tier switch
+		{
+			"turbo" => "Ultra · Turbo",
+			"small" => "Small · 157 MB",
+			_ => "Base · 57 MB"
+		};
+		TxtStatModelSub.Text = tier == "base"
+			? (LocalWhisperService.HasEmbeddedModel ? Loc.Get("model_builtin") : "Lite")
+			: Loc.Get("lbl_small_ready");
+
+		if (preview.OfflineTranslation)
+		{
+			TxtStatPipeVal.Text = Loc.Get("stat_offline_ai");
+			TxtStatPipeSub.Text = "Ollama · Gemma 3";
+		}
+		else if (resolved == "FreeBuiltIn")
+		{
+			TxtStatPipeVal.Text = Loc.Get("stat_builtin_ai");
+			TxtStatPipeSub.Text = Loc.Get("stat_no_key");
+		}
+		else
+		{
+			TxtStatPipeVal.Text = Loc.Get("stat_cloud_ai");
+			TxtStatPipeSub.Text = resolved;
+		}
+	}
+
+	private void EngineOption_Changed(object sender, RoutedEventArgs e)
+	{
+		if (!_initializing) RefreshEngineSummary();
+	}
+
+	private void BtnShortcuts_Click(object sender, RoutedEventArgs e)
+	{
+		ShortcutsPopup.IsOpen = BtnShortcuts.IsChecked == true;
+	}
+
+	private void ShortcutsPopup_Closed(object? sender, EventArgs e)
+	{
+		BtnShortcuts.IsChecked = false;
 	}
 
 	private void UiLang_Changed(object sender, RoutedEventArgs e)
@@ -624,11 +691,24 @@ public partial class SettingsWindow : Window
 		int fs = (int)Math.Round(SldFont.Value);
 		bool showOrig = ChkShowOriginal.IsChecked == true;
 		bool trTop = ChkTrOnTop.IsChecked == true;
-		if (theme == "HighContrast")
+		bool cleanNoBox = CurrentDisplayMode == "Clean" && ChkCleanNoBox.IsChecked == true;
+		if (cleanNoBox)
+		{
+			PreviewSurface.CornerRadius = new CornerRadius(12);
+			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
+			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255));
+		}
+		else if (theme == "HighContrast")
 		{
 			PreviewSurface.CornerRadius = new CornerRadius(13);
 			PreviewSurface.Background = new SolidColorBrush(Color.FromArgb(252, 0, 0, 0));
 			PreviewSurface.BorderBrush = Brushes.White;
+		}
+		else if (theme == "Frost")
+		{
+			PreviewSurface.CornerRadius = new CornerRadius(14);
+			PreviewSurface.Background = new LinearGradientBrush(Color.FromArgb(242, 244, 247, 252), Color.FromArgb(248, 229, 234, 243), 90);
+			PreviewSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(42, 15, 23, 42));
 		}
 		else if (CurrentDisplayMode == "Clean")
 		{
@@ -659,17 +739,23 @@ public partial class SettingsWindow : Window
 		}
 		string orig = "Attends, je suis juste derrière toi.";
 		string tr = Loc.Current == "tr" ? "Bekle, hemen arkandayım." : "Wait, I'm right behind you.";
-		Brush origBr = theme == "HighContrast" ? new SolidColorBrush(Color.FromRgb(253, 224, 71)) : new SolidColorBrush(Color.FromRgb(139, 148, 166));
+		bool frostText = theme == "Frost" && !cleanNoBox;
+		Brush origBr = frostText ? new SolidColorBrush(Color.FromRgb(82, 95, 118))
+			: (theme == "HighContrast" ? new SolidColorBrush(Color.FromRgb(253, 224, 71)) : new SolidColorBrush(Color.FromRgb(148, 159, 178)));
+		Brush trBr = frostText ? new SolidColorBrush(Color.FromRgb(11, 16, 26)) : Brushes.White;
+		var shadow = cleanNoBox ? new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 7, ShadowDepth = 1.5, Direction = 270, Opacity = 0.96 } : null;
+		PreviewLine1.Effect = shadow;
+		PreviewLine2.Effect = shadow;
 		double origFs = Math.Max(11.0, fs - 3.5);
 		if (trTop)
 		{
-			PreviewLine1.Text = tr; PreviewLine1.Foreground = Brushes.White; PreviewLine1.FontSize = fs; PreviewLine1.FontWeight = FontWeights.SemiBold; PreviewLine1.Visibility = Visibility.Visible;
+			PreviewLine1.Text = tr; PreviewLine1.Foreground = trBr; PreviewLine1.FontSize = fs; PreviewLine1.FontWeight = FontWeights.SemiBold; PreviewLine1.Visibility = Visibility.Visible;
 			PreviewLine2.Text = orig; PreviewLine2.Foreground = origBr; PreviewLine2.FontSize = origFs; PreviewLine2.FontWeight = FontWeights.Normal; PreviewLine2.Visibility = showOrig ? Visibility.Visible : Visibility.Collapsed;
 		}
 		else
 		{
 			PreviewLine1.Text = orig; PreviewLine1.Foreground = origBr; PreviewLine1.FontSize = origFs; PreviewLine1.FontWeight = FontWeights.Normal; PreviewLine1.Visibility = showOrig ? Visibility.Visible : Visibility.Collapsed;
-			PreviewLine2.Text = tr; PreviewLine2.Foreground = Brushes.White; PreviewLine2.FontSize = fs; PreviewLine2.FontWeight = FontWeights.SemiBold; PreviewLine2.Visibility = Visibility.Visible;
+			PreviewLine2.Text = tr; PreviewLine2.Foreground = trBr; PreviewLine2.FontSize = fs; PreviewLine2.FontWeight = FontWeights.SemiBold; PreviewLine2.Visibility = Visibility.Visible;
 		}
 	}
 
@@ -719,6 +805,7 @@ public partial class SettingsWindow : Window
 	}
 
 	private string CurrentThemePreset =>
+		RbThemeFrost.IsChecked == true ? "Frost" :
 		RbThemeCinema.IsChecked == true ? "CinemaGlass" :
 		RbThemeContrast.IsChecked == true ? "HighContrast" : "Carbon";
 
@@ -772,6 +859,7 @@ public partial class SettingsWindow : Window
 			BtnDownloadTurbo_Click(BtnDownloadTurbo, e);
 		}
 		else BindEngineModeCombo("FreeBuiltIn");
+		RefreshEngineSummary();
 	}
 
 	private void RefreshSmallModelUi()
@@ -953,6 +1041,8 @@ public partial class SettingsWindow : Window
 			CustomNames = (TxtCustomNames.Text ?? "").Trim(),
 			ThemePreset = CurrentThemePreset,
 			DisplayMode = CurrentDisplayMode,
+			CleanNoBox = ChkCleanNoBox.IsChecked == true,
+			HideFromCapture = ChkHideCapture.IsChecked == true,
 			TtsOutputDeviceId = (CmbTtsOutput.SelectedItem as AudioOutputOption)?.Id ?? "default",
 			AutoSpeakReplies = ChkAutoSpeak.IsChecked == true,
 			OriginalOnTop = ChkTrOnTop.IsChecked != true,
@@ -1069,9 +1159,15 @@ public partial class SettingsWindow : Window
 		DialogResult = true;
 	}
 
+	private bool _closingAnimated;
 	private void BtnCancel_Click(object sender, RoutedEventArgs e)
 	{
+		if (_closingAnimated) return;
+		_closingAnimated = true;
 		Loc.Current = ResultSettings.UiLanguage;
-		DialogResult = false;
+		Motion.AnimateWindowExit(WindowShell, WindowScale, () =>
+		{
+			try { DialogResult = false; } catch { Close(); }
+		});
 	}
 }
